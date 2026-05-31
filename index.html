@@ -1,0 +1,824 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MGT Queens · Garden Tale Portal</title>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@400;700&family=Lora:ital,wght@0,400;0,500;0,600;1,400&family=Source+Code+Pro:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --cream: #fdf6e9;
+  --parchment: #f0e6c8;
+  --bark: #8b6340;
+  --moss: #4a6741;
+  --bloom: #d4748a;
+  --lily-pink: #f0a0b0;
+  --lily-white: #fef0f4;
+  --gold: #c9a227;
+  --ink: #2c1a0e;
+  --muted: #7a5c3a;
+  --bg-dark: #1a1008;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body {
+  background: var(--bg-dark);
+  background-image:
+    radial-gradient(ellipse at 20% 10%, rgba(74,103,65,0.25) 0%, transparent 50%),
+    radial-gradient(ellipse at 80% 90%, rgba(212,116,138,0.15) 0%, transparent 50%);
+  min-height: 100vh;
+  font-family: 'Lora', serif;
+  color: var(--ink);
+}
+
+/* NAV */
+.portal-nav {
+  position: sticky; top: 0; z-index: 200;
+  background: rgba(26,16,8,0.92);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid rgba(201,162,39,0.25);
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 24px; height: 58px; gap: 16px;
+}
+.nav-brand {
+  font-family: 'Cinzel Decorative', cursive; font-size: 13px;
+  color: var(--gold); white-space: nowrap;
+  text-shadow: 0 0 20px rgba(201,162,39,0.4); flex-shrink: 0;
+}
+.nav-tabs { display: flex; gap: 4px; flex: 1; justify-content: center; }
+.nav-tab {
+  padding: 8px 16px; border-radius: 8px;
+  font-family: 'Source Code Pro', monospace; font-size: 11px;
+  letter-spacing: 2px; text-transform: uppercase;
+  color: rgba(253,246,233,0.5); cursor: pointer;
+  border: none; background: transparent; transition: all 0.2s; white-space: nowrap;
+}
+.nav-tab:hover { color: var(--gold); background: rgba(201,162,39,0.08); }
+.nav-tab.active { color: var(--ink); background: var(--gold); font-weight: 500; }
+.nav-search {
+  flex-shrink: 0;
+  background: rgba(255,255,255,0.06);
+  border: 1px solid rgba(201,162,39,0.2);
+  border-radius: 8px; padding: 7px 12px;
+  font-family: 'Source Code Pro', monospace; font-size: 12px;
+  color: var(--lily-white); outline: none; width: 180px; transition: border-color 0.2s;
+}
+.nav-search:focus { border-color: var(--gold); }
+.nav-search::placeholder { color: rgba(253,246,233,0.3); }
+
+/* PAGES */
+.page { display: none; padding: 32px 24px 60px; max-width: 1200px; margin: 0 auto; }
+.page.active { display: block; }
+
+/* PAGE HEADER */
+.page-header { text-align: center; margin-bottom: 36px; }
+.page-header .sub {
+  font-family: 'Source Code Pro', monospace; font-size: 10px;
+  letter-spacing: 5px; text-transform: uppercase;
+  color: var(--gold); opacity: 0.8; margin-bottom: 8px;
+}
+.page-header h2 {
+  font-family: 'Cinzel Decorative', cursive; font-size: clamp(18px,4vw,32px);
+  color: var(--lily-white); text-shadow: 0 0 40px rgba(212,116,138,0.5);
+}
+.petal-div { display:flex;align-items:center;gap:10px;margin:10px auto 0;justify-content:center; }
+.petal-div::before,.petal-div::after {
+  content:'';width:50px;height:1px;
+  background:linear-gradient(to right,transparent,var(--gold));
+}
+.petal-div::after { background:linear-gradient(to left,transparent,var(--gold)); }
+.petal-icon { color:var(--gold);font-size:13px; }
+
+/* FILTER BAR */
+.filter-bar {
+  display: flex; gap: 8px; flex-wrap: wrap;
+  margin-bottom: 24px; justify-content: center;
+}
+.filter-btn {
+  padding: 7px 16px; border-radius: 100px;
+  font-family: 'Source Code Pro', monospace; font-size: 11px;
+  letter-spacing: 1px; text-transform: uppercase;
+  border: 1px solid rgba(201,162,39,0.3);
+  background: rgba(255,255,255,0.04);
+  color: rgba(253,246,233,0.5); cursor: pointer; transition: all 0.2s;
+  display: flex; align-items: center; gap: 6px;
+}
+.filter-btn:hover { border-color: var(--gold); color: var(--gold); }
+.filter-btn.active { font-weight: 500; }
+.filter-btn .dot {
+  width: 10px; height: 10px; border-radius: 50%;
+  border: 1.5px solid rgba(255,255,255,0.4); flex-shrink: 0;
+}
+.count-badge {
+  font-family: 'Source Code Pro', monospace; font-size: 10px;
+  background: rgba(201,162,39,0.15); color: var(--gold);
+  padding: 1px 7px; border-radius: 100px; margin-left: 2px;
+}
+
+/* FLOWER GRID */
+.flower-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
+  gap: 14px;
+}
+.flower-card {
+  background: linear-gradient(160deg, rgba(253,246,233,0.96), rgba(240,230,200,0.9));
+  border-radius: 16px; overflow: hidden; cursor: pointer;
+  transition: transform 0.2s, box-shadow 0.2s;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.3);
+  border: 1px solid rgba(255,255,255,0.15); position: relative;
+}
+.flower-card:hover { transform: translateY(-3px); box-shadow: 0 8px 28px rgba(0,0,0,0.4); }
+
+.flower-card-img {
+  width: 100%; aspect-ratio: 1;
+  display: flex; align-items: center; justify-content: center;
+  position: relative; overflow: hidden;
+}
+.flower-card-img img { width:100%;height:100%;object-fit:contain;padding:12px; }
+.flower-card-img .no-img { font-size: 52px; opacity: 0.5; }
+
+/* Color tints for card images */
+.c-purple .flower-card-img { background: linear-gradient(135deg, rgba(112,48,160,0.13), rgba(112,48,160,0.04)); }
+.c-red    .flower-card-img { background: linear-gradient(135deg, rgba(255,0,0,0.13), rgba(220,0,0,0.04)); }
+.c-blue   .flower-card-img { background: linear-gradient(135deg, rgba(68,114,196,0.13), rgba(68,114,196,0.04)); }
+.c-yellow .flower-card-img { background: linear-gradient(135deg, rgba(255,192,0,0.15), rgba(255,192,0,0.05)); }
+.c-green  .flower-card-img { background: linear-gradient(135deg, rgba(112,173,71,0.13), rgba(112,173,71,0.04)); }
+
+.color-badge {
+  position: absolute; top: 8px; right: 8px;
+  width: 14px; height: 14px; border-radius: 50%;
+  border: 2px solid rgba(255,255,255,0.7);
+  box-shadow: 0 1px 4px rgba(0,0,0,0.3);
+}
+
+.flower-card-info { padding: 10px 12px 12px; }
+.flower-card-name { font-size: 13px; font-weight: 600; color: var(--ink); line-height: 1.3; margin-bottom: 4px; }
+.flower-card-meta { font-family: 'Source Code Pro', monospace; font-size: 10px; letter-spacing: 1px; text-transform: uppercase; opacity: 0.5; }
+
+/* Name color tints */
+.c-purple .flower-card-name { color: #4a1a80; }
+.c-red    .flower-card-name { color: #880000; }
+.c-blue   .flower-card-name { color: #1a3a8a; }
+.c-yellow .flower-card-name { color: #7a5500; }
+.c-green  .flower-card-name { color: #2a5a1a; }
+
+/* MODAL */
+.modal-overlay {
+  display: none; position: fixed; inset: 0; z-index: 500;
+  background: rgba(0,0,0,0.72); backdrop-filter: blur(4px);
+  align-items: center; justify-content: center; padding: 20px;
+}
+.modal-overlay.open { display: flex; }
+.modal {
+  background: linear-gradient(160deg, var(--cream), var(--parchment));
+  border-radius: 24px; max-width: 520px; width: 100%;
+  max-height: 88vh; overflow-y: auto;
+  box-shadow: 0 24px 80px rgba(0,0,0,0.6), 0 0 0 1px rgba(201,162,39,0.3);
+  position: relative; animation: modalIn 0.22s ease;
+}
+@keyframes modalIn { from{opacity:0;transform:scale(0.95) translateY(10px)} to{opacity:1;transform:scale(1) translateY(0)} }
+.modal-close {
+  position: absolute; top: 14px; right: 14px;
+  background: rgba(44,26,14,0.08); border: none;
+  width: 30px; height: 30px; border-radius: 50%; font-size: 17px;
+  cursor: pointer; color: var(--muted); display: flex;
+  align-items: center; justify-content: center; transition: background 0.2s; z-index: 1;
+}
+.modal-close:hover { background: rgba(44,26,14,0.15); }
+
+.modal-flower-img {
+  width: 100%; max-height: 240px;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 24px 24px 0 0; overflow: hidden;
+}
+.modal-flower-img img { width:100%;height:100%;object-fit:contain;padding:24px; }
+.modal-flower-img .big-emoji { font-size: 90px; opacity: 0.35; }
+
+/* color tints for modal */
+.c-purple .modal-flower-img, .modal-flower-img.c-purple { background: linear-gradient(135deg, rgba(112,48,160,0.1), rgba(112,48,160,0.03)); }
+.c-red    .modal-flower-img, .modal-flower-img.c-red    { background: linear-gradient(135deg, rgba(255,0,0,0.1), rgba(220,0,0,0.03)); }
+.c-blue   .modal-flower-img, .modal-flower-img.c-blue   { background: linear-gradient(135deg, rgba(68,114,196,0.1), rgba(68,114,196,0.03)); }
+.c-yellow .modal-flower-img, .modal-flower-img.c-yellow { background: linear-gradient(135deg, rgba(255,192,0,0.12), rgba(255,192,0,0.04)); }
+.c-green  .modal-flower-img, .modal-flower-img.c-green  { background: linear-gradient(135deg, rgba(112,173,71,0.1), rgba(112,173,71,0.03)); }
+
+.modal-body { padding: 18px 22px 26px; }
+.modal-flower-name { font-family:'Cinzel Decorative',cursive; font-size:16px; margin-bottom:6px; line-height:1.3; }
+.modal-flower-name.c-purple { color:#4a1a80; }
+.modal-flower-name.c-red    { color:#880000; }
+.modal-flower-name.c-blue   { color:#1a3a8a; }
+.modal-flower-name.c-yellow { color:#7a5500; }
+.modal-flower-name.c-green  { color:#2a5a1a; }
+
+.modal-color-row { display:flex;align-items:center;gap:8px;margin-bottom:16px; }
+.modal-color-dot { width:12px;height:12px;border-radius:50%;border:2px solid rgba(0,0,0,0.15);flex-shrink:0; }
+.modal-color-label { font-family:'Source Code Pro',monospace;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:var(--muted); }
+.modal-section-label {
+  font-family:'Source Code Pro',monospace;font-size:10px;letter-spacing:3px;
+  text-transform:uppercase;color:var(--muted);margin-bottom:10px;
+  border-bottom:1px solid rgba(139,99,64,0.2);padding-bottom:6px;
+}
+.owners-list { display:flex;flex-direction:column;gap:6px; }
+.owner-pill {
+  display:flex;align-items:center;gap:10px;
+  background:rgba(255,255,255,0.5);border-radius:10px;
+  padding:8px 12px;border:1px solid rgba(139,99,64,0.15);
+  cursor:pointer;transition:background 0.15s;
+}
+.owner-pill:hover { background:rgba(201,162,39,0.12); }
+.owner-server {
+  font-family:'Source Code Pro',monospace;font-size:9px;
+  background:rgba(74,103,65,0.15);color:var(--moss);
+  padding:2px 6px;border-radius:4px;font-weight:500;flex-shrink:0;
+}
+.owner-name { font-size:13px;font-weight:500;color:var(--ink);flex:1; }
+.owner-id { font-family:'Source Code Pro',monospace;font-size:9px;color:var(--muted);opacity:0.7; }
+.no-owners { font-style:italic;color:var(--muted);font-size:13px;text-align:center;padding:12px;opacity:0.7; }
+
+/* PLAYERS */
+.players-grid {
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));
+  gap:14px;margin-bottom:32px;
+}
+.player-card {
+  background:linear-gradient(160deg,rgba(253,246,233,0.95),rgba(240,230,200,0.9));
+  border-radius:16px;padding:20px 16px;text-align:center;
+  cursor:pointer;transition:transform 0.2s,box-shadow 0.2s;
+  box-shadow:0 4px 16px rgba(0,0,0,0.3);border:1px solid rgba(255,255,255,0.15);
+}
+.player-card:hover { transform:translateY(-3px);box-shadow:0 8px 28px rgba(0,0,0,0.4); }
+.player-avatar {
+  width:56px;height:56px;border-radius:50%;margin:0 auto 12px;
+  display:flex;align-items:center;justify-content:center;
+  font-family:'Cinzel Decorative',cursive;font-size:20px;font-weight:700;
+  color:white;box-shadow:0 4px 12px rgba(0,0,0,0.25);
+}
+.player-name { font-size:14px;font-weight:600;color:var(--ink);margin-bottom:3px; }
+.player-server { font-family:'Source Code Pro',monospace;font-size:10px;letter-spacing:2px;color:var(--muted);margin-bottom:6px; }
+.player-count {
+  font-family:'Source Code Pro',monospace;font-size:11px;
+  background:rgba(74,103,65,0.12);color:var(--moss);
+  padding:3px 10px;border-radius:100px;display:inline-block;
+}
+
+.join-section {
+  background:linear-gradient(135deg,rgba(201,162,39,0.08),rgba(201,162,39,0.03));
+  border:1px dashed rgba(201,162,39,0.4);border-radius:20px;
+  padding:28px;text-align:center;margin-top:8px;
+}
+.join-section h3 { font-family:'Cinzel Decorative',cursive;font-size:15px;color:var(--gold);margin-bottom:8px; }
+.join-section p { font-size:13px;color:rgba(253,246,233,0.5);margin-bottom:20px;font-style:italic; }
+.join-form { display:none;flex-direction:column;gap:10px;max-width:340px;margin:0 auto; }
+.join-form.open { display:flex; }
+.join-input {
+  background:rgba(253,246,233,0.08);border:1px solid rgba(201,162,39,0.3);
+  border-radius:10px;padding:11px 16px;font-family:'Lora',serif;font-size:13px;
+  color:var(--lily-white);outline:none;transition:border-color 0.2s;
+}
+.join-input:focus { border-color:var(--gold); }
+.join-input::placeholder { color:rgba(253,246,233,0.3); }
+.btn-gold {
+  background:linear-gradient(135deg,var(--gold),#a07a15);border:none;
+  border-radius:10px;padding:12px;font-family:'Lora',serif;font-size:13px;
+  font-weight:600;color:var(--ink);cursor:pointer;transition:opacity 0.2s,transform 0.1s;
+}
+.btn-gold:hover { opacity:0.9;transform:translateY(-1px); }
+.btn-outline {
+  background:transparent;border:1px solid rgba(201,162,39,0.4);
+  border-radius:10px;padding:11px;font-family:'Lora',serif;font-size:13px;
+  color:var(--gold);cursor:pointer;transition:background 0.2s;
+}
+.btn-outline:hover { background:rgba(201,162,39,0.1); }
+
+/* Player modal */
+.player-modal-header {
+  background:linear-gradient(135deg,rgba(74,103,65,0.15),rgba(139,99,64,0.1));
+  padding:22px;border-radius:24px 24px 0 0;
+  display:flex;align-items:center;gap:16px;
+}
+.player-modal-avatar {
+  width:60px;height:60px;border-radius:50%;display:flex;align-items:center;
+  justify-content:center;font-family:'Cinzel Decorative',cursive;font-size:22px;
+  font-weight:700;color:white;box-shadow:0 4px 16px rgba(0,0,0,0.25);flex-shrink:0;
+}
+.player-modal-info h3 { font-family:'Cinzel Decorative',cursive;font-size:15px;color:var(--ink);margin-bottom:4px; }
+.player-modal-info .pmeta { font-family:'Source Code Pro',monospace;font-size:10px;letter-spacing:2px;color:var(--muted); }
+.player-flowers-grid {
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));
+  gap:10px;padding:18px 18px 22px;
+}
+.pf-card {
+  background:rgba(255,255,255,0.5);border-radius:12px;overflow:hidden;
+  border:1px solid rgba(139,99,64,0.15);cursor:pointer;transition:background 0.15s;
+}
+.pf-card:hover { background:rgba(255,255,255,0.85); }
+.pf-img {
+  width:100%;aspect-ratio:1;display:flex;align-items:center;justify-content:center;font-size:28px;
+}
+.pf-img img { width:100%;height:100%;object-fit:contain;padding:8px; }
+.c-purple .pf-img { background:rgba(112,48,160,0.09); }
+.c-red    .pf-img { background:rgba(255,0,0,0.09); }
+.c-blue   .pf-img { background:rgba(68,114,196,0.09); }
+.c-yellow .pf-img { background:rgba(255,192,0,0.11); }
+.c-green  .pf-img { background:rgba(112,173,71,0.09); }
+.pf-name { padding:6px 8px;font-size:11px;font-weight:600;color:var(--ink);line-height:1.2; }
+.c-purple .pf-name { color:#4a1a80; }
+.c-red    .pf-name { color:#880000; }
+.c-blue   .pf-name { color:#1a3a8a; }
+.c-yellow .pf-name { color:#7a5500; }
+.c-green  .pf-name { color:#2a5a1a; }
+
+/* ADMIN */
+.admin-panel {
+  background:linear-gradient(160deg,rgba(253,246,233,0.95),rgba(240,230,200,0.9));
+  border-radius:20px;padding:26px;margin-bottom:18px;
+  box-shadow:0 4px 20px rgba(0,0,0,0.3);border:1px solid rgba(255,255,255,0.15);
+}
+.admin-panel h3 {
+  font-family:'Cinzel Decorative',cursive;font-size:14px;
+  color:var(--bark);margin-bottom:18px;display:flex;align-items:center;gap:8px;
+}
+.admin-field { margin-bottom:16px; }
+.admin-field label {
+  display:block;font-family:'Source Code Pro',monospace;font-size:10px;
+  letter-spacing:3px;text-transform:uppercase;color:var(--muted);margin-bottom:8px;
+}
+.admin-input {
+  width:100%;background:rgba(255,255,255,0.6);border:1px solid rgba(139,99,64,0.25);
+  border-radius:10px;padding:11px 14px;font-family:'Source Code Pro',monospace;
+  font-size:13px;color:var(--ink);outline:none;transition:border-color 0.2s;
+}
+.admin-input:focus { border-color:var(--bark); }
+.admin-row { display:flex;gap:10px; }
+.admin-row .admin-input { flex:1; }
+.btn-admin {
+  background:linear-gradient(135deg,var(--bark),#6b4c2a);border:none;
+  border-radius:10px;padding:11px 18px;font-family:'Source Code Pro',monospace;
+  font-size:11px;font-weight:500;color:white;cursor:pointer;
+  white-space:nowrap;transition:opacity 0.2s;
+}
+.btn-admin:hover { opacity:0.88; }
+.admin-note { font-size:12px;color:var(--muted);font-style:italic;margin-top:8px;opacity:0.8; }
+.admin-status { font-family:'Source Code Pro',monospace;font-size:12px;min-height:18px;margin-top:8px; }
+.admin-status.ok { color:#5a9a50; }
+.admin-status.err { color:#cc4444; }
+
+/* TOAST */
+.toast {
+  position:fixed;bottom:28px;left:50%;transform:translateX(-50%) translateY(20px);
+  background:var(--ink);color:var(--lily-white);padding:11px 24px;border-radius:100px;
+  font-family:'Source Code Pro',monospace;font-size:12px;letter-spacing:1px;
+  opacity:0;transition:all 0.3s;pointer-events:none;z-index:9999;
+}
+.toast.show { opacity:1;transform:translateX(-50%) translateY(0); }
+
+/* MISC */
+.empty-state { text-align:center;padding:60px 20px;color:rgba(253,246,233,0.3);font-style:italic;font-size:15px; }
+@media(max-width:640px){
+  .nav-tabs{gap:2px}.nav-tab{padding:7px 8px;font-size:9px;letter-spacing:1px}
+  .nav-search{width:110px}.flower-grid{grid-template-columns:repeat(auto-fill,minmax(145px,1fr))}
+}
+</style>
+</head>
+<body>
+
+<nav class="portal-nav">
+  <div class="nav-brand">✿ MGT Queens</div>
+  <div class="nav-tabs">
+    <button class="nav-tab active" onclick="showPage('flowers')">🌸 Flowers</button>
+    <button class="nav-tab" onclick="showPage('players')">👥 Players</button>
+    <button class="nav-tab" onclick="showPage('cropper')">✂ Cropper</button>
+    <button class="nav-tab" onclick="showPage('admin')">⚙ Admin</button>
+  </div>
+  <input class="nav-search" type="text" placeholder="Search flowers..." id="globalSearch" oninput="handleSearch(this.value)">
+</nav>
+
+<!-- FLOWERS PAGE -->
+<div class="page active" id="page-flowers">
+  <div class="page-header">
+    <div class="sub">Garden Tale</div>
+    <h2>Flower Collection</h2>
+    <div class="petal-div"><span class="petal-icon">✿</span></div>
+  </div>
+  <div class="filter-bar" id="filterBar"></div>
+  <div class="flower-grid" id="flowerGrid"></div>
+</div>
+
+<!-- PLAYERS PAGE -->
+<div class="page" id="page-players">
+  <div class="page-header">
+    <div class="sub">Garden Tale</div>
+    <h2>Guild Players</h2>
+    <div class="petal-div"><span class="petal-icon">✿</span></div>
+  </div>
+  <div class="players-grid" id="playersGrid"></div>
+  <div class="join-section">
+    <h3>✦ Join the Flower List</h3>
+    <p>Not on the list yet? Report your flowers to be included!</p>
+    <div class="join-form" id="joinForm">
+      <input class="join-input" id="joinName" type="text" placeholder="In-game name (e.g. Becks)">
+      <input class="join-input" id="joinServer" type="text" placeholder="Server (e.g. S1)">
+      <input class="join-input" id="joinId" type="text" placeholder="Game ID (e.g. am12su20gxn)">
+      <button class="btn-gold" onclick="submitJoin()">✦ Register</button>
+      <button class="btn-outline" onclick="toggleJoinForm(false)">Cancel</button>
+    </div>
+    <div id="joinToggle"><button class="btn-gold" onclick="toggleJoinForm(true)">✦ Join Now</button></div>
+  </div>
+</div>
+
+<!-- CROPPER PAGE -->
+<div class="page" id="page-cropper">
+  <div class="page-header">
+    <div class="sub">Garden Tale</div>
+    <h2>Flower Image Cropper</h2>
+    <div class="petal-div"><span class="petal-icon">✿</span></div>
+  </div>
+  <div id="extractorContainer"></div>
+</div>
+
+<!-- ADMIN PAGE -->
+<div class="page" id="page-admin">
+  <div class="page-header">
+    <div class="sub">Garden Tale</div>
+    <h2>Admin Settings</h2>
+    <div class="petal-div"><span class="petal-icon">⚙</span></div>
+  </div>
+  <div class="admin-panel">
+    <h3>🔑 API Keys</h3>
+    <div class="admin-field">
+      <label>Remove.bg API Key <span style="opacity:0.5;font-size:9px">— for background removal in Cropper</span></label>
+      <div class="admin-row">
+        <input class="admin-input" type="password" id="adminRemovebg" placeholder="your-removebg-api-key...">
+        <button class="btn-admin" onclick="saveAdminKey('removebg')">Save</button>
+      </div>
+      <div class="admin-status" id="status-removebg"></div>
+      <p class="admin-note">Get a free key at remove.bg/dashboard</p>
+    </div>
+    <div class="admin-field">
+      <label>Admin Password</label>
+      <div class="admin-row">
+        <input class="admin-input" type="password" id="adminPassword" placeholder="Set a password to protect this panel...">
+        <button class="btn-admin" onclick="saveAdminKey('password')">Save</button>
+      </div>
+      <div class="admin-status" id="status-password"></div>
+    </div>
+  </div>
+  <div class="admin-panel">
+    <h3>📊 Data Overview</h3>
+    <div id="adminStats" style="font-family:'Source Code Pro',monospace;font-size:12px;color:var(--muted);line-height:2.2;letter-spacing:1px;"></div>
+  </div>
+  <div class="admin-panel">
+    <h3>👤 Manually Add Player</h3>
+    <div class="admin-field"><label>In-game Name</label><input class="admin-input" id="adminPlayerName" type="text" placeholder="e.g. Becks"></div>
+    <div class="admin-field"><label>Server</label><input class="admin-input" id="adminPlayerServer" type="text" placeholder="e.g. S1"></div>
+    <div class="admin-field"><label>Game ID</label><input class="admin-input" id="adminPlayerId" type="text" placeholder="e.g. am12su20gxn"></div>
+    <button class="btn-admin" onclick="adminAddPlayer()">✦ Add Player</button>
+    <div class="admin-status" id="status-addplayer"></div>
+  </div>
+</div>
+
+<!-- FLOWER MODAL -->
+<div class="modal-overlay" id="flowerModal" onclick="closeFlowerModal(event)">
+  <div class="modal">
+    <button class="modal-close" onclick="closeFlowerModalDirect()">×</button>
+    <div class="modal-flower-img" id="modalImg"></div>
+    <div class="modal-body">
+      <div class="modal-flower-name" id="modalName"></div>
+      <div class="modal-color-row">
+        <div class="modal-color-dot" id="modalColorDot"></div>
+        <div class="modal-color-label" id="modalColorLabel"></div>
+      </div>
+      <div class="modal-section-label">Owners <span class="count-badge" id="modalOwnerCount"></span></div>
+      <div class="owners-list" id="modalOwners"></div>
+    </div>
+  </div>
+</div>
+
+<!-- PLAYER MODAL -->
+<div class="modal-overlay" id="playerModal" onclick="closePlayerModal(event)">
+  <div class="modal">
+    <button class="modal-close" onclick="closePlayerModalDirect()">×</button>
+    <div class="player-modal-header" id="playerModalHeader"></div>
+    <div class="player-flowers-grid" id="playerFlowersGrid"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const FLOWER_DATA = [{"name": "Amethyst Abutilon", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S11.HECATE - ID#am02jcwxk17", "S41.Mars - ID#am05wfsq7m1", "S12.May Tina - ID#am02j7f9n70"]}, {"name": "Crimson Abutilon", "color": "#4472C4", "owners": ["S1.Becks - ID#am12su20gxn", "S1.Kora Orion - ID#am12aan3c11", "S12.May Tina - ID#am02j7f9n70"]}, {"name": "Sunset Abutilon", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S15.Estrella - ID#am02y6ptomn", "S11.HECATE - ID#am02jcwxk17", "S1.Kora Orion - ID#am12aan3c11", "S41.Mars - ID#am05wfsq7m1", "S12.May Tina - ID#am02j7f9n70"]}, {"name": "Purple Agapanthus", "color": "#70AD47", "owners": []}, {"name": "Light Purple Allium", "color": "#7030A0", "owners": ["S1.Kora Orion - ID#am12aan3c11", "S12.May Tina - ID#am02j7f9n70", "S5.Renza - ID#am01auzsqhx", "S11.THECheshireCat - ID#am02g0nysiz"]}, {"name": "Fiery Stamens Amaryllis", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S12.May Tina - ID#am02j7f9n70", "S22.Lucy - ID#am03lrsxhrq", "S41.Mars - ID#am05wfsq7m1"]}, {"name": "Pink Plume Amaryllis", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S1.Kora Orion - ID#am12aan3c11", "S41.Mars - ID#am05wfsq7m1", "S12.May Tina - ID#am02j7f9n70"]}, {"name": "Tangerine Glow Amaryllis", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S22.Lucy - ID#am03lrsxhrq", "S41.Mars - ID#am05wfsq7m1", "S12.May Tina - ID#am02j7f9n70"]}, {"name": "Black Eyed Anemone", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S15.Estrella - ID#am02y6ptomn", "S11.HECATE - ID#am02jcwxk17", "S1.Kora Orion - ID#am12aan3c11"]}, {"name": "Fiery Scarlet Anemone", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S1.Kora Orion - ID#am12aan3c11", "S20.Mauve - ID#am03cxvggfo"]}, {"name": "Frost White Anemone", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S1.Kora Orion - ID#am12aan3c11", "S41.Mars - ID#am05wfsq7m1", "S12.May Tina - ID#am02j7f9n70"]}, {"name": "Golden Orange Anemone", "color": "#7030A0", "owners": ["S19.Bluefirefox -ID#am03hiuwrar", "S11.HECATE - ID#am02jcwxk17"]}, {"name": "Rose Pink Anemone", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S15.Estrella - ID#am02y6ptomn", "S1.Kora Orion - ID#am12aan3c11"]}, {"name": "Velvety Purple Anemone", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S1.Kora Orion - ID#am12aan3c11", "S5.Renza - ID#am01auzsqhx", "S20.Mauve - ID#am03cxvggfo", "S12.May Tina - ID#am02j7f9n70"]}, {"name": "Angels Trumpet", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S15.Estrella - ID#am02y6ptomn", "S1.Kora Orion - ID#am12aan3c11", "S22.Lucy - ID#am03lrsxhrq", "S41.Mars - ID#am05wfsq7m1", "S12.May Tina - ID#am02j7f9n70", "S11.THECheshireCat - ID#am02g0nysiz", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "Pink Anthurium", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S15.Estrella - ID#am02y6ptomn", "S11.HECATE - ID#am02jcwxk17", "S7.Lulu - ID#am01xh4a6sn", "S11.THECheshireCat - ID#am02g0nysiz"]}, {"name": "Red Anthurium", "color": "#4472C4", "owners": ["S20.Aviana - ID#am03i54vn5g", "S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S15.Bmaze - ID#am02v5j5wtr", "S15.Estrella - ID#am02y6ptomn", "S11.HECATE - ID#am02jcwxk17", "S1.Kora Orion - ID#am12aan3c11", "S22.Lucy - ID#am03lrsxhrq", "S20.Mauve - ID#am03cxvggfo", "S12.May Tina - ID#am02j7f9n70", "S39.Meeko - ID#am05upkxhtz", "S5.Renza - ID#am01auzsqhx", "S11.THECheshireCat - ID#am02g0nysiz", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "White Anthurium", "color": "#4472C4", "owners": ["S20.Aviana - ID#am03i54vn5g", "S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S15.Bmaze - ID#am02v5j5wtr", "S15.Estrella - ID#am02y6ptomn", "S11.HECATE - ID#am02jcwxk17", "S1.Kora Orion - ID#am12aan3c11", "S22.Lucy - ID#am03lrsxhrq", "S7.Lulu - ID#am01xh4a6sn", "S20.Mauve - ID#am03cxvggfo", "S12.May Tina - ID#am02j7f9n70", "S39.Meeko - ID#am05upkxhtz", "S5.Renza - ID#am01auzsqhx", "S11.THECheshireCat - ID#am02g0nysiz", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "Light Blue Astilbe", "color": "#4472C4", "owners": ["S20.Aviana - ID#am03i54vn5g", "S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S15.Bmaze - ID#am02v5j5wtr", "S27.Breezy - ID#am049a57chn", "S15.Estrella - ID#am02y6ptomn", "S11.HECATE - ID#am02jcwxk17", "S1.Kora Orion - ID#am12aan3c11", "S22.Lucy - ID#am03lrsxhrq", "S20.Mauve - ID#am03cxvggfo", "S12.May Tina - ID#am02j7f9n70", "S39.Meeko - ID#am05upkxhtz", "S5.Renza - ID#am01auzsqhx", "S11.THECheshireCat - ID#am02g0nysiz", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "Pale Purple Astilbe", "color": "#4472C4", "owners": ["S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S15.Bmaze - ID#am02v5j5wtr", "S27.Breezy - ID#am049a57chn", "S15.Estrella - ID#am02y6ptomn", "S11.HECATE - ID#am02jcwxk17", "S1.Kora Orion - ID#am12aan3c11", "S22.Lucy - ID#am03lrsxhrq", "S20.Mauve - ID#am03cxvggfo", "S12.May Tina - ID#am02j7f9n70", "S39.Meeko - ID#am05upkxhtz", "S5.Renza - ID#am01auzsqhx", "S11.THECheshireCat - ID#am02g0nysiz"]}, {"name": "Pink Astilbe", "color": "#4472C4", "owners": ["S20.Aviana - ID#am03i54vn5g", "S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S15.Bmaze - ID#am02v5j5wtr", "S27.Breezy - ID#am049a57chn", "S15.Estrella - ID#am02y6ptomn", "S11.HECATE - ID#am02jcwxk17", "S1.Kora Orion - ID#am12aan3c11", "S22.Lucy - ID#am03lrsxhrq", "S20.Mauve - ID#am03cxvggfo", "S12.May Tina - ID#am02j7f9n70", "S39.Meeko - ID#am05upkxhtz", "S5.Renza - ID#am01auzsqhx", "S11.THECheshireCat - ID#am02g0nysiz", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "Apricot Azalea", "color": "#4472C4", "owners": ["S1.Becks - ID#am12su20gxn", "S12.May Tina - ID#am02j7f9n70"]}, {"name": "Magenta Azalea", "color": "#4472C4", "owners": ["S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S12.May Tina - ID#am02j7f9n70"]}, {"name": "Rosy Azalea", "color": "#4472C4", "owners": ["S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S1.Kora Orion - ID#am12aan3c11", "S12.May Tina - ID#am02j7f9n70"]}, {"name": "Azure Plumes", "color": "#FF0000", "owners": ["S1.Becks - ID#am12su20gxn"]}, {"name": "Blue Babys Breath", "color": "#4472C4", "owners": ["S11.HECATE - ID#am02jcwxk17", "S1.Becks - ID#am12su20gxn", "S5.Renza - ID#am01auzsqhx"]}, {"name": "Pink Babys Breath", "color": "#4472C4", "owners": ["S1.Becks - ID#am12su20gxn", "S11.HECATE - ID#am02jcwxk17", "S12.May Tina - ID#am02j7f9n70", "S39.Meeko - ID#am05upkxhtz", "S11.THECheshireCat - ID#am02g0nysiz"]}, {"name": "White Babys Breath", "color": "#4472C4", "owners": ["S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S22.Lucy - ID#am03lrsxhrq", "S12.May Tina - ID#am02j7f9n70"]}, {"name": "Bamboo in Gold", "color": "#FFC000", "owners": ["S1.Becks - ID#am12su20gxn"]}, {"name": "Lucky Bamboo", "color": "#4472C4", "owners": ["S1.Becks - ID#am12su20gxn", "S5.Renza - ID#am01auzsqhx", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "Dusky Purple Bauhinia", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S15.Estrella - ID#am02y6ptomn"]}, {"name": "Blush Begonia", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S15.Estrella - ID#am02y6ptomn", "S1.Kora Orion - ID#am12aan3c11", "S41.Mars - ID#am05wfsq7m1", "S12.May Tina - ID#am02j7f9n70"]}, {"name": "Tangerine Begonia", "color": "#4472C4", "owners": ["S1.Becks - ID#am12su20gxn", "S15.Bmaze - ID#am02v5j5wtr", "S12.May Tina - ID#am02j7f9n70"]}, {"name": "Yellow Begionia", "color": "#4472C4", "owners": ["S1.Becks - ID#am12su20gxn", "S15.Estrella - ID#am02y6ptomn", "S1.Kora Orion - ID#am12aan3c11", "S20.Mauve - ID#am03cxvggfo", "S12.May Tina - ID#am02j7f9n70"]}, {"name": "Bellflower", "color": "#70AD47", "owners": ["S20.Aviana - ID#am03i54vn5g", "S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S15.Bmaze - ID#am02v5j5wtr", "S27.Breezy - ID#am049a57chn", "S15.Estrella - ID#am02y6ptomn", "S11.HECATE - ID#am02jcwxk17", "S1.Kora Orion - ID#am12aan3c11", "S22.Lucy - ID#am03lrsxhrq", "S20.Mauve - ID#am03cxvggfo", "S12.May Tina - ID#am02j7f9n70", "S39.Meeko - ID#am05upkxhtz", "S5.Renza - ID#am01auzsqhx", "S11.THECheshireCat - ID#am02g0nysiz", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "Bird of Paradise", "color": "#70AD47", "owners": ["S20.Aviana - ID#am03i54vn5g", "S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S15.Bmaze - ID#am02v5j5wtr", "S27.Breezy - ID#am049a57chn", "S15.Estrella - ID#am02y6ptomn", "S11.HECATE - ID#am02jcwxk17", "S1.Kora Orion - ID#am12aan3c11", "S22.Lucy - ID#am03lrsxhrq", "S20.Mauve - ID#am03cxvggfo", "S12.May Tina - ID#am02j7f9n70", "S39.Meeko - ID#am05upkxhtz", "S5.Renza - ID#am01auzsqhx", "S11.THECheshireCat - ID#am02g0nysiz", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "Cerulean Bladderwort", "color": "#4472C4", "owners": ["S20.Aviana - ID#am03i54vn5g", "S1.Becks - ID#am12su20gxn", "S19.Bluefirefox - ID#am03hiuwrar", "S11.HECATE - ID#am02jcwxk17", "S22.Lucy - ID#am03lrsxhrq", "S41.Mars - ID#am05wfsq7m1", "S20.Mauve - ID#am03cxvggfo", "S11.THECheshireCat - ID#am02g0nysiz"]}, {"name": "Lavender Bladderwort", "color": "#4472C4", "owners": ["S11.HECATE - ID#am02jcwxk17", "S41.Mars - ID#am05wfsq7m1", "S15.Estrella - ID#am02y6ptomn"]}, {"name": "Moonwhite Bladderwort", "color": "#4472C4", "owners": ["S1.Becks - ID#am12su20gxn", "S11.HECATE - ID#am02jcwxk17", "S22.Lucy - ID#am03lrsxhrq", "S41.Mars - ID#am05wfsq7m1", "S20.Mauve - ID#am03cxvggfo"]}, {"name": "Pink Bleeding Heart", "color": "#4472C4", "owners": ["S1.Becks - ID#am12su20gxn", "S19.Bluefirefox - ID#am03hiuwrar", "S41.Mars - ID#am05wfsq7m1", "S39.Meeko - ID#am05upkxhtz"]}, {"name": "Purple Bleeding Heart", "color": "#4472C4", "owners": ["S20.Aviana - ID#am03i54vn5g", "S1.Becks - ID#am12su20gxn", "S11.HECATE - ID#am02jcwxk17", "S22.Lucy - ID#am03lrsxhrq", "S41.Mars - ID#am05wfsq7m1", "S20.Mauve - ID#am03cxvggfo", "S39.Meeko - ID#am05upkxhtz", "S5.Renza - ID#am01auzsqhx", "S11.THECheshireCat - ID#am02g0nysiz"]}, {"name": "Magenta Bougainvillea", "color": "#70AD47", "owners": ["S1.Becks - ID#am12su20gxn", "S19.Bluefirefox - ID#am03hiuwrar", "S11.HECATE - ID#am02jcwxk17"]}, {"name": "Pale Yellow Bougainvillea", "color": "#70AD47", "owners": ["S1.Becks - ID#am12su20gxn"]}, {"name": "Pink and White Bougainvillea", "color": "#70AD47", "owners": ["S1.Becks - ID#am12su20gxn"]}, {"name": "Bromeliad", "color": "#4472C4", "owners": ["S20.Aviana - ID#am03i54vn5g", "S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S15.Bmaze - ID#am02v5j5wtr", "S15.Estrella - ID#am02y6ptomn", "S11.HECATE - ID#am02jcwxk17", "S1.Kora Orion - ID#am12aan3c11", "S22.Lucy - ID#am03lrsxhrq", "S20.Mauve - ID#am03cxvggfo", "S12.May Tina - ID#am02j7f9n70", "S39.Meeko - ID#am05upkxhtz", "S5.Renza - ID#am01auzsqhx", "S11.THECheshireCat - ID#am02g0nysiz", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "Butterfly Shadow Plum Tome", "color": "#FFC000", "owners": ["S1.Becks - ID#am12su20gxn", "S22.Lucy - ID#am03lrsxhrq", "S41.Mars - ID#am05wfsq7m1", "S20.Mauve - ID#am03cxvggfo"]}, {"name": "Calendula", "color": "#70AD47", "owners": ["S20.Aviana - ID#am03i54vn5g", "S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S15.Bmaze - ID#am02v5j5wtr", "S15.Estrella - ID#am02y6ptomn", "S11.HECATE - ID#am02jcwxk17", "S12.May Tina - ID#am02j7f9n70", "S39.Meeko - ID#am05upkxhtz", "S5.Renza - ID#am01auzsqhx", "S11.THECheshireCat - ID#am02g0nysiz", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "Camellia", "color": "#70AD47", "owners": ["S20.Aviana - ID#am03i54vn5g", "S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S15.Bmaze - ID#am02v5j5wtr", "S27.Breezy - ID#am049a57chn", "S15.Estrella - ID#am02y6ptomn", "S11.HECATE - ID#am02jcwxk17", "S22.Lucy - ID#am03lrsxhrq", "S20.Mauve - ID#am03cxvggfo", "S12.May Tina - ID#am02j7f9n70", "S39.Meeko - ID#am05upkxhtz", "S5.Renza - ID#am01auzsqhx", "S11.THECheshireCat - ID#am02g0nysiz", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "Pink Sasanqua Camellia", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S1.Kora Orion - ID#am12aan3c11", "S12.May Tina - ID#am02j7f9n70"]}, {"name": "Campanula", "color": "#70AD47", "owners": ["S20.Aviana - ID#am03i54vn5g", "S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S15.Bmaze - ID#am02v5j5wtr", "S15.Estrella - ID#am02y6ptomn", "S11.HECATE - ID#am02jcwxk17", "S22.Lucy - ID#am03lrsxhrq", "S41.Mars - ID#am05wfsq7m1", "S20.Mauve - ID#am03cxvggfo", "S12.May Tina - ID#am02j7f9n70", "S39.Meeko - ID#am05upkxhtz", "S5.Renza - ID#am01auzsqhx", "S11.THECheshireCat - ID#am02g0nysiz", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "Carnation", "color": "#70AD47", "owners": ["S20.Aviana - ID#am03i54vn5g", "S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S15.Bmaze - ID#am02v5j5wtr", "S27.Breezy - ID#am049a57chn", "S15.Estrella - ID#am02y6ptomn", "S11.HECATE - ID#am02jcwxk17", "S22.Lucy - ID#am03lrsxhrq", "S20.Mauve - ID#am03cxvggfo", "S12.May Tina - ID#am02j7f9n70", "S39.Meeko - ID#am05upkxhtz", "S5.Renza - ID#am01auzsqhx", "S11.THECheshireCat - ID#am02g0nysiz", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "Celestial Maiden", "color": "#FFC000", "owners": ["S1.Becks - ID#am12su20gxn", "S11.HECATE - ID#am02jcwxk17", "S41.Mars - ID#am05wfsq7m1"]}, {"name": "Celestial Vessel", "color": "#FFC000", "owners": ["S1.Becks - ID#am12su20gxn", "S12.May Tina - ID#am02j7f9n70"]}, {"name": "Celestial Palace", "color": "#FF0000", "owners": []}, {"name": "Pale Purple Chicory", "color": "#70AD47", "owners": []}, {"name": "Orange Peony Chrysanthemum", "color": "#FFC000", "owners": []}, {"name": "Purple Peony Chrysanthemum", "color": "#FFC000", "owners": ["S1.Becks - ID#am12su20gxn", "S11.HECATE - ID#am02jcwxk17"]}, {"name": "Light Orange Ping Pong Chrys", "color": "#4472C4", "owners": ["S20.Aviana - ID#am03i54vn5g", "S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S15.Bmaze - ID#am02v5j5wtr", "S15.Estrella - ID#am02y6ptomn", "S11.HECATE - ID#am02jcwxk17", "S22.Lucy - ID#am03lrsxhrq", "S20.Mauve - ID#am03cxvggfo", "S12.May Tina - ID#am02j7f9n70", "S39.Meeko - ID#am05upkxhtz", "S5.Renza - ID#am01auzsqhx", "S11.THECheshireCat - ID#am02g0nysiz", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "Light Pink Ping Pong Chrys", "color": "#4472C4", "owners": ["S20.Aviana - ID#am03i54vn5g", "S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S15.Bmaze - ID#am02v5j5wtr", "S15.Estrella - ID#am02y6ptomn", "S11.HECATE - ID#am02jcwxk17", "S22.Lucy - ID#am03lrsxhrq", "S20.Mauve - ID#am03cxvggfo", "S12.May Tina - ID#am02j7f9n70", "S39.Meeko - ID#am05upkxhtz", "S5.Renza - ID#am01auzsqhx", "S11.THECheshireCat - ID#am02g0nysiz", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "Orange Garden Chrys", "color": "#70AD47", "owners": ["S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S11.HECATE - ID#am02jcwxk17", "S22.Lucy - ID#am03lrsxhrq", "S41.Mars - ID#am05wfsq7m1", "S20.Mauve - ID#am03cxvggfo", "S12.May Tina - ID#am02j7f9n70", "S11.THECheshireCat - ID#am02g0nysiz"]}, {"name": "Pale White Ping Pong Chrys", "color": "#4472C4", "owners": ["S20.Aviana - ID#am03i54vn5g", "S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S15.Bmaze - ID#am02v5j5wtr", "S15.Estrella - ID#am02y6ptomn", "S11.HECATE - ID#am02jcwxk17", "S22.Lucy - ID#am03lrsxhrq", "S12.May Tina - ID#am02j7f9n70", "S39.Meeko - ID#am05upkxhtz", "S5.Renza - ID#am01auzsqhx", "S11.THECheshireCat - ID#am02g0nysiz", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "Pink Garden Chrys", "color": "#70AD47", "owners": ["S20.Aviana - ID#am03i54vn5g", "S1.Becks - ID#am12su20gxn", "S15.Estrella - ID#am02y6ptomn", "S11.HECATE - ID#am02jcwxk17", "S41.Mars - ID#am05wfsq7m1", "S20.Mauve - ID#am03cxvggfo", "S12.May Tina - ID#am02j7f9n70", "S5.Renza - ID#am01auzsqhx", "S11.THECheshireCat - ID#am02g0nysiz", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "Yellow Garden Chrys", "color": "#70AD47", "owners": ["S20.Aviana - ID#am03i54vn5g", "S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S15.Bmaze - ID#am02v5j5wtr", "S11.HECATE - ID#am02jcwxk17", "S22.Lucy - ID#am03lrsxhrq", "S41.Mars - ID#am05wfsq7m1", "S20.Mauve - ID#am03cxvggfo", "S12.May Tina - ID#am02j7f9n70", "S5.Renza - ID#am01auzsqhx", "S11.THECheshireCat - ID#am02g0nysiz", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "Mystic Violet Clematis", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S11.HECATE - ID#am02jcwxk17", "S41.Mars - ID#am05wfsq7m1", "S12.May Tina - ID#am02j7f9n70", "S39.Meeko - ID#am05upkxhtz", "S5.Renza - ID#am01auzsqhx"]}, {"name": "Pale Clematis", "color": "#4472C4", "owners": ["S20.Aviana - ID#am03i54vn5g", "S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S15.Bmaze - ID#am02v5j5wtr", "S27.Breezy - ID#am049a57chn", "S15.Estrella - ID#am02y6ptomn", "S11.HECATE - ID#am02jcwxk17", "S22.Lucy - ID#am03lrsxhrq", "S20.Mauve - ID#am03cxvggfo", "S12.May Tina - ID#am02j7f9n70", "S39.Meeko - ID#am05upkxhtz", "S5.Renza - ID#am01auzsqhx", "S11.THECheshireCat - ID#am02g0nysiz", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "Rosy Clematis", "color": "#4472C4", "owners": []}, {"name": "Orange Yellow Clivia", "color": "#4472C4", "owners": ["S1.Becks - ID#am12su20gxn"]}, {"name": "Pink White Clivia", "color": "#4472C4", "owners": ["S1.Becks - ID#am12su20gxn", "S1.Kora Orion - ID#am12aan3c11", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "Tender Yellow Clivia", "color": "#4472C4", "owners": ["S1.Becks - ID#am12su20gxn", "S1.Kora Orion - ID#am12aan3c11"]}, {"name": "Clear Blue Columbine", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S15.Estrella - ID#am02y6ptomn", "S11.HECATE - ID#am02jcwxk17", "S22.Lucy - ID#am03lrsxhrq"]}, {"name": "Crimson Columbine", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S41.Mars - ID#am05wfsq7m1"]}, {"name": "Duskhill Columbine", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S15.Estrella - ID#am02y6ptomn", "S41.Mars - ID#am05wfsq7m1"]}, {"name": "Azure Coral", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S15.Estrella - ID#am02y6ptomn", "S11.HECATE - ID#am02jcwxk17", "S22.Lucy - ID#am03lrsxhrq", "S41.Mars - ID#am05wfsq7m1", "S12.May Tina - ID#am02j7f9n70", "S39.Meeko - ID#am05upkxhtz", "S5.Renza - ID#am01auzsqhx"]}, {"name": "Rosy Violet Coral", "color": "#7030A0", "owners": []}, {"name": "Tangerine Glow Coral", "color": "#7030A0", "owners": ["S19.Bluefirefox - ID#am03hiuwrar", "S20.Mauve - ID#am03cxvggfo"]}, {"name": "Bright Yellow Cordyceps", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S15.Estrella - ID#am02y6ptomn", "S11.HECATE - ID#am02jcwxk17", "S22.Lucy - ID#am03lrsxhrq", "S41.Mars - ID#am05wfsq7m1", "S20.Mauve - ID#am03cxvggfo"]}, {"name": "Smoky Purple Cordyceps", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S22.Lucy - ID#am03lrsxhrq"]}, {"name": "Soft Pink Cordyceps", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S15.Estrella - ID#am02y6ptomn", "S22.Lucy - ID#am03lrsxhrq", "S41.Mars - ID#am05wfsq7m1", "S20.Mauve - ID#am03cxvggfo"]}, {"name": "Blue Cornflower", "color": "#4472C4", "owners": ["S20.Aviana - ID#am03i54vn5g", "S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S15.Estrella - ID#am02y6ptomn", "S11.HECATE - ID#am02jcwxk17", "S1.Kora Orion - ID#am12aan3c11", "S22.Lucy - ID#am03lrsxhrq", "S20.Mauve - ID#am03cxvggfo", "S12.May Tina - ID#am02j7f9n70", "S39.Meeko - ID#am05upkxhtz", "S5.Renza - ID#am01auzsqhx", "S11.THECheshireCat - ID#am02g0nysiz", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "Pink Cornflower", "color": "#4472C4", "owners": ["S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S15.Estrella - ID#am02y6ptomn", "S11.HECATE - ID#am02jcwxk17", "S1.Kora Orion - ID#am12aan3c11", "S22.Lucy - ID#am03lrsxhrq", "S12.May Tina - ID#am02j7f9n70", "S39.Meeko - ID#am05upkxhtz", "S5.Renza - ID#am01auzsqhx", "S11.THECheshireCat - ID#am02g0nysiz", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "Purple Cornflower", "color": "#4472C4", "owners": ["S20.Aviana - ID#am03i54vn5g", "S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S15.Bmaze - ID#am02v5j5wtr", "S27.Breezy - ID#am049a57chn", "S15.Estrella - ID#am02y6ptomn", "S11.HECATE - ID#am02jcwxk17", "S1.Kora Orion - ID#am12aan3c11", "S22.Lucy - ID#am03lrsxhrq", "S20.Mauve - ID#am03cxvggfo", "S12.May Tina - ID#am02j7f9n70", "S39.Meeko - ID#am05upkxhtz", "S5.Renza - ID#am01auzsqhx", "S11.THECheshireCat - ID#am02g0nysiz", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "Chocolate Cosmos", "color": "#70AD47", "owners": []}, {"name": "Pale Violet Cosmos", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S15.Estrella - ID#am02y6ptomn", "S1.Kora Orion - ID#am12aan3c11", "S41.Mars - ID#am05wfsq7m1", "S12.May Tina - ID#am02j7f9n70", "S5.Renza - ID#am01auzsqhx"]}, {"name": "Smoky Pink Cosmos", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S41.Mars - ID#am05wfsq7m1", "S12.May Tina - ID#am02j7f9n70"]}, {"name": "Blue Celestial Cyclamen", "color": "#4472C4", "owners": ["S1.Becks - ID#am12su20gxn"]}, {"name": "Pink Celestial Cyclamen", "color": "#4472C4", "owners": ["S1.Becks - ID#am12su20gxn"]}, {"name": "Purple Celestial Cyclamen", "color": "#4472C4", "owners": ["S1.Becks - ID#am12su20gxn", "S15.Estrella - ID#am02y6ptomn", "S41.Mars - ID#am05wfsq7m1"]}, {"name": "Soft Pink Cymbidium", "color": "#4472C4", "owners": ["S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S15.Bmaze - ID#am02v5j5wtr", "S15.Estrella - ID#am02y6ptomn", "S11.HECATE - ID#am02jcwxk17", "S1.Kora Orion - ID#am12aan3c11", "S22.Lucy - ID#am03lrsxhrq", "S41.Mars - ID#am05wfsq7m1", "S20.Mauve - ID#am03cxvggfo", "S12.May Tina - ID#am02j7f9n70", "S39.Meeko - ID#am05upkxhtz", "S5.Renza - ID#am01auzsqhx", "S11.THECheshireCat - ID#am02g0nysiz", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "Spring Green Cymbidium", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S41.Mars - ID#am05wfsq7m1", "S12.May Tina - ID#am02j7f9n70"]}, {"name": "White and Pink Cymbidium", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S41.Mars - ID#am05wfsq7m1", "S12.May Tina - ID#am02j7f9n70"]}, {"name": "Bright Yellow Cyrtanthus", "color": "#4472C4", "owners": ["S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S15.Bmaze - ID#am02v5j5wtr", "S15.Estrella - ID#am02y6ptomn", "S11.HECATE - ID#am02jcwxk17", "S22.Lucy - ID#am03lrsxhrq", "S20.Mauve - ID#am03cxvggfo", "S12.May Tina - ID#am02j7f9n70", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "Orange Cyrtanthus", "color": "#4472C4", "owners": ["S4.Anika Jean - ID#am01df1nfl0", "S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S15.Bmaze - ID#am02v5j5wtr", "S27.Breezy - ID#am049a57chn", "S15.Estrella - ID#am02y6ptomn", "S11.HECATE - ID#am02jcwxk17", "S1.Kora Orion - ID#am12aan3c11", "S22.Lucy - ID#am03lrsxhrq", "S12.May Tina - ID#am02j7f9n70", "S5.Renza - ID#am01auzsqhx", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "Pale Ivory Cyrtanthus", "color": "#4472C4", "owners": ["S20.Aviana - ID#am03i54vn5g", "S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S15.Estrella - ID#am02y6ptomn", "S11.HECATE - ID#am02jcwxk17", "S22.Lucy - ID#am03lrsxhrq", "S20.Mauve - ID#am03cxvggfo", "S5.Renza - ID#am01auzsqhx", "S11.THECheshireCat - ID#am02g0nysiz", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "Bright Red Dahlia", "color": "#4472C4", "owners": ["S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S15.Bmaze - ID#am02v5j5wtr", "S27.Breezy - ID#am049a57chn", "S15.Estrella - ID#am02y6ptomn", "S11.HECATE - ID#am02jcwxk17", "S22.Lucy - ID#am03lrsxhrq", "S12.May Tina - ID#am02j7f9n70", "S39.Meeko - ID#am05upkxhtz", "S5.Renza - ID#am01auzsqhx", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "Obsidian Dahlia", "color": "#7030A0", "owners": ["S20.Aviana - ID#am03i54vn5g", "S1.Becks - ID#am12su20gxn", "S15.Estrella - ID#am02y6ptomn", "S41.Mars - ID#am05wfsq7m1"]}, {"name": "Peach Cream Dahlia", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn"]}, {"name": "Daisy", "color": "#70AD47", "owners": ["S20.Aviana - ID#am03i54vn5g", "S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S15.Bmaze - ID#am02v5j5wtr", "S15.Estrella - ID#am02y6ptomn", "S11.HECATE - ID#am02jcwxk17", "S22.Lucy - ID#am03lrsxhrq", "S20.Mauve - ID#am03cxvggfo", "S12.May Tina - ID#am02j7f9n70", "S39.Meeko - ID#am05upkxhtz", "S5.Renza - ID#am01auzsqhx", "S11.THECheshireCat - ID#am02g0nysiz", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "Dandelion", "color": "#70AD47", "owners": ["S20.Aviana - ID#am03i54vn5g", "S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S15.Bmaze - ID#am02v5j5wtr", "S15.Estrella - ID#am02y6ptomn", "S11.HECATE - ID#am02jcwxk17", "S1.Kora Orion - ID#am12aan3c11", "S22.Lucy - ID#am03lrsxhrq", "S20.Mauve - ID#am03cxvggfo", "S12.May Tina - ID#am02j7f9n70", "S39.Meeko - ID#am05upkxhtz", "S5.Renza - ID#am01auzsqhx", "S11.THECheshireCat - ID#am02g0nysiz", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "Pale Yellow Daphne Flower", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S41.Mars - ID#am05wfsq7m1"]}, {"name": "Pure Snow Daphne Flower", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S41.Mars - ID#am05wfsq7m1"]}, {"name": "Smoky Purple Daphne Flower", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S41.Mars - ID#am05wfsq7m1"]}, {"name": "Apricot White Daylily", "color": "#4472C4", "owners": ["S1.Becks - ID#am12su20gxn"]}, {"name": "Light Purple Daylily", "color": "#4472C4", "owners": ["S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S15.Estrella - ID#am02y6ptomn", "S11.HECATE - ID#am02jcwxk17", "S22.Lucy - ID#am03lrsxhrq"]}, {"name": "Blue Daze", "color": "#70AD47", "owners": ["S20.Aviana - ID#am03i54vn5g", "S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S15.Bmaze - ID#am02v5j5wtr", "S27.Breezy - ID#am049a57chn", "S15.Estrella - ID#am02y6ptomn", "S11.HECATE - ID#am02jcwxk17", "S1.Kora Orion - ID#am12aan3c11", "S22.Lucy - ID#am03lrsxhrq", "S20.Mauve - ID#am03cxvggfo", "S12.May Tina - ID#am02j7f9n70", "S39.Meeko - ID#am05upkxhtz", "S5.Renza - ID#am01auzsqhx", "S11.THECheshireCat - ID#am02g0nysiz", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "Indigo Delphinium", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S15.Estrella - ID#am02y6ptomn", "S1.Kora Orion - ID#am12aan3c11"]}, {"name": "Ivory Dendrobium", "color": "#4472C4", "owners": ["S20.Aviana - ID#am03i54vn5g", "S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S15.Estrella - ID#am02y6ptomn", "S11.HECATE - ID#am02jcwxk17", "S22.Lucy - ID#am03lrsxhrq", "S20.Mauve - ID#am03cxvggfo", "S11.THECheshireCat - ID#am02g0nysiz"]}, {"name": "Lavender Dendrobium", "color": "#4472C4", "owners": ["S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S11.HECATE - ID#am02jcwxk17", "S22.Lucy - ID#am03lrsxhrq", "S41.Mars - ID#am05wfsq7m1"]}, {"name": "Rosy Dendrobium", "color": "#4472C4", "owners": ["S20.Aviana - ID#am03i54vn5g", "S1.Becks - ID#am12su20gxn", "S19.Bluefirefox - ID#am03hiuwrar", "S11.HECATE - ID#am02jcwxk17", "S22.Lucy - ID#am03lrsxhrq", "S41.Mars - ID#am05wfsq7m1", "S39.Meeko - ID#am05upkxhtz", "S11.THECheshireCat - ID#am02g0nysiz"]}, {"name": "Pink Dianthus", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S1.Kora Orion - ID#am12aan3c11"]}, {"name": "Purple Dianthus", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S1.Kora Orion - ID#am12aan3c11"]}, {"name": "Red Dianthus", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S1.Kora Orion - ID#am12aan3c11"]}, {"name": "Dream Butterfly Emblem", "color": "#FFC000", "owners": ["S1.Becks - ID#am12su20gxn"]}, {"name": "Dusky Blue Dreamchaser", "color": "#FFC000", "owners": ["S1.Becks - ID#am12su20gxn", "S15.Estrella - ID#am02y6ptomn", "S41.Mars - ID#am05wfsq7m1", "S12.May Tina - ID#am02j7f9n70"]}, {"name": "Champagne Eustoma", "color": "#70AD47", "owners": ["S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S11.HECATE - ID#am02jcwxk17"]}, {"name": "Fresh Green Eustoma", "color": "#70AD47", "owners": ["S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S11.HECATE - ID#am02jcwxk17", "S22.Lucy - ID#am03lrsxhrq", "S41.Mars - ID#am05wfsq7m1", "S20.Mauve - ID#am03cxvggfo"]}, {"name": "Pale Pink Eustoma", "color": "#70AD47", "owners": ["S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S11.HECATE - ID#am02jcwxk17", "S1.Kora Orion - ID#am12aan3c11", "S22.Lucy - ID#am03lrsxhrq", "S41.Mars - ID#am05wfsq7m1", "S20.Mauve - ID#am03cxvggfo"]}, {"name": "Floral Sweet Porridge", "color": "#FFC000", "owners": ["S1.Becks - ID#am12su20gxn", "S22.Lucy - ID#am03lrsxhrq"]}, {"name": "Floral Feast", "color": "#FF0000", "owners": ["S15.Estrella - ID#am02y6ptomn"]}, {"name": "Floral Nectar", "color": "#FFC000", "owners": ["S15.Estrella - ID#am02y6ptomn"]}, {"name": "Flower Cage Fragrance", "color": "#FFC000", "owners": ["S1.Becks - ID#am12su20gxn", "S1.Kora Orion - ID#am12aan3c11"]}, {"name": "Flower Cage Radiance", "color": "#FFC000", "owners": ["S1.Becks - ID#am12su20gxn"]}, {"name": "Flower Cage Whispers", "color": "#FFC000", "owners": []}, {"name": "Flower Garden at Night", "color": "#FF0000", "owners": ["S1.Becks - ID#am12su20gxn", "S15.Estrella - ID#am02y6ptomn", "S11.HECATE - ID#am02jcwxk17"]}, {"name": "Forget Me Not", "color": "#70AD47", "owners": ["S1.Becks - ID#am12su20gxn", "S19.Bluefirefox - ID#am03hiuwrar", "S11.HECATE - ID#am02jcwxk17"]}, {"name": "Golden Bell Forsythia", "color": "#4472C4", "owners": ["S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S15.Bmaze - ID#am02v5j5wtr", "S15.Estrella - ID#am02y6ptomn", "S11.HECATE - ID#am02jcwxk17", "S1.Kora Orion - ID#am12aan3c11", "S22.Lucy - ID#am03lrsxhrq", "S20.Mauve - ID#am03cxvggfo", "S12.May Tina - ID#am02j7f9n70", "S39.Meeko - ID#am05upkxhtz", "S5.Renza - ID#am01auzsqhx", "S11.THECheshireCat - ID#am02g0nysiz", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "Fortune and Prosperity", "color": "#FF0000", "owners": ["S1.Becks - ID#am12su20gxn"]}, {"name": "Fragrant Blossom Pastry", "color": "#FFC000", "owners": ["S19.Bluefirefox -ID#am03hiuwrar", "S11.HECATE - ID#am02jcwxk17"]}, {"name": "Freesia", "color": "#70AD47", "owners": ["S20.Aviana - ID#am03i54vn5g", "S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S15.Bmaze - ID#am02v5j5wtr", "S27.Breezy - ID#am049a57chn", "S15.Estrella - ID#am02y6ptomn", "S11.HECATE - ID#am02jcwxk17", "S1.Kora Orion - ID#am12aan3c11", "S22.Lucy - ID#am03lrsxhrq", "S20.Mauve - ID#am03cxvggfo", "S12.May Tina - ID#am02j7f9n70", "S39.Meeko - ID#am05upkxhtz", "S5.Renza - ID#am01auzsqhx", "S11.THECheshireCat - ID#am02g0nysiz", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "Jade Radiance Gardenia", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S1.Kora Orion - ID#am12aan3c11", "S12.May Tina - ID#am02j7f9n70"]}, {"name": "Gerbera", "color": "#70AD47", "owners": ["S20.Aviana - ID#am03i54vn5g", "S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S15.Bmaze - ID#am02v5j5wtr", "S15.Estrella - ID#am02y6ptomn", "S11.HECATE - ID#am02jcwxk17", "S1.Kora Orion - ID#am12aan3c11", "S22.Lucy - ID#am03lrsxhrq", "S20.Mauve - ID#am03cxvggfo", "S12.May Tina - ID#am02j7f9n70", "S39.Meeko - ID#am05upkxhtz", "S5.Renza - ID#am01auzsqhx", "S11.THECheshireCat - ID#am02g0nysiz", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "White Gesang Flower", "color": "#4472C4", "owners": ["S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S11.HECATE - ID#am02jcwxk17", "S22.Lucy - ID#am03lrsxhrq", "S12.May Tina - ID#am02j7f9n70", "S39.Meeko - ID#am05upkxhtz", "S11.THECheshireCat - ID#am02g0nysiz", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "Orange Heart Gladiolus", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S1.Kora Orion - ID#am12aan3c11", "S41.Mars - ID#am05wfsq7m1", "S12.May Tina - ID#am02j7f9n70"]}, {"name": "Taro Purple Gladiolus", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar"]}, {"name": "White Alizarin Gladiolus", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S11.HECATE - ID#am02jcwxk17", "S1.Kora Orion - ID#am12aan3c11", "S20.Mauve - ID#am03cxvggfo"]}, {"name": "Pink Gloxinia", "color": "#7030A0", "owners": ["S11.HECATE - ID#am02jcwxk17", "S41.Mars - ID#am05wfsq7m1"]}, {"name": "Apricot Yellow Golden Flower", "color": "#7030A0", "owners": ["S41.Mars - ID#am05wfsq7m1"]}, {"name": "Coral Pink Golden Flower", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S41.Mars - ID#am05wfsq7m1"]}, {"name": "Pine Green Golden Flower", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S41.Mars - ID#am05wfsq7m1"]}, {"name": "Golden Scales in Flight", "color": "#FF0000", "owners": ["S1.Becks - ID#am12su20gxn", "S12.May Tina - ID#am02j7f9n70"]}, {"name": "Heart of Dreams", "color": "#FF0000", "owners": ["S1.Becks - ID#am12su20gxn", "S41.Mars - ID#am05wfsq7m1"]}, {"name": "Heart of Honeyseek", "color": "#FFC000", "owners": ["S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S41.Mars - ID#am05wfsq7m1", "S39.Meeko - ID#am05upkxhtz"]}, {"name": "Heart of Jewelry", "color": "#FFC000", "owners": ["S20.Aviana - ID#am03i54vn5g", "S1.Becks - ID#am12su20gxn", "S22.Lucy - ID#am03lrsxhrq", "S41.Mars - ID#am05wfsq7m1"]}, {"name": "Blush Hellebore", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S41.Mars - ID#am05wfsq7m1", "S12.May Tina - ID#am02j7f9n70"]}, {"name": "Creamy Yellow Hellebore", "color": "#7030A0", "owners": ["S20.Mauve - ID#am03cxvggfo"]}, {"name": "Reddish Brown Hellebore", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S41.Mars - ID#am05wfsq7m1"]}, {"name": "Pearl Casket Orange Hibiscus", "color": "#FFC000", "owners": ["S1.Becks - ID#am12su20gxn", "S15.Estrella - ID#am02y6ptomn", "S41.Mars - ID#am05wfsq7m1", "S12.May Tina - ID#am02j7f9n70"]}, {"name": "Pearl Casket Pink Hibiscus", "color": "#FFC000", "owners": ["S1.Becks - ID#am12su20gxn", "S41.Mars - ID#am05wfsq7m1", "S12.May Tina - ID#am02j7f9n70"]}, {"name": "Pearl Casket Purple Hibiscus", "color": "#FFC000", "owners": ["S1.Becks - ID#am12su20gxn", "S41.Mars - ID#am05wfsq7m1", "S12.May Tina - ID#am02j7f9n70"]}, {"name": "Pink Hibiscus", "color": "#7030A0", "owners": ["S20.Aviana - ID#am03i54vn5g", "S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S15.Bmaze - ID#am02v5j5wtr", "S15.Estrella - ID#am02y6ptomn", "S11.HECATE - ID#am02jcwxk17", "S22.Lucy - ID#am03lrsxhrq", "S41.Mars - ID#am05wfsq7m1", "S12.May Tina - ID#am02j7f9n70", "S39.Meeko - ID#am05upkxhtz", "S5.Renza - ID#am01auzsqhx", "S11.THECheshireCat - ID#am02g0nysiz", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "Hoary Stock", "color": "#70AD47", "owners": ["S20.Aviana - ID#am03i54vn5g", "S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S15.Bmaze - ID#am02v5j5wtr", "S15.Estrella - ID#am02y6ptomn", "S11.HECATE - ID#am02jcwxk17", "S22.Lucy - ID#am03lrsxhrq", "S20.Mauve - ID#am03cxvggfo", "S12.May Tina - ID#am02j7f9n70", "S39.Meeko - ID#am05upkxhtz", "S11.THECheshireCat - ID#am02g0nysiz", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "Whorled Holly", "color": "#7030A0", "owners": ["S20.Aviana - ID#am03i54vn5g", "S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S15.Bmaze - ID#am02v5j5wtr", "S15.Estrella - ID#am02y6ptomn", "S11.HECATE - ID#am02jcwxk17", "S22.Lucy - ID#am03lrsxhrq", "S41.Mars - ID#am05wfsq7m1", "S20.Mauve - ID#am03cxvggfo", "S12.May Tina - ID#am02j7f9n70", "S39.Meeko - ID#am05upkxhtz", "S5.Renza - ID#am01auzsqhx", "S11.THECheshireCat - ID#am02g0nysiz", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "Golden Hollyhock", "color": "#4472C4", "owners": ["S1.Becks - ID#am12su20gxn", "S11.HECATE - ID#am02jcwxk17", "S39.Meeko - ID#am05upkxhtz"]}, {"name": "Pale Madder Hollyhock", "color": "#4472C4", "owners": ["S20.Aviana - ID#am03i54vn5g", "S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S15.Bmaze - ID#am02v5j5wtr", "S15.Estrella - ID#am02y6ptomn", "S11.HECATE - ID#am02jcwxk17", "S1.Kora Orion - ID#am12aan3c11", "S22.Lucy - ID#am03lrsxhrq", "S20.Mauve - ID#am03cxvggfo", "S12.May Tina - ID#am02j7f9n70", "S39.Meeko - ID#am05upkxhtz", "S5.Renza - ID#am01auzsqhx", "S11.THECheshireCat - ID#am02g0nysiz", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "Scarlet Hollyhock", "color": "#4472C4", "owners": ["S1.Becks - ID#am12su20gxn", "S11.HECATE - ID#am02jcwxk17", "S22.Lucy - ID#am03lrsxhrq", "S12.May Tina - ID#am02j7f9n70", "S39.Meeko - ID#am05upkxhtz", "S11.THECheshireCat - ID#am02g0nysiz"]}, {"name": "Twin Radiance Honeysuckle", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S1.Kora Orion - ID#am12aan3c11"]}, {"name": "Fortune on Horseback", "color": "#FFC000", "owners": ["S1.Becks - ID#am12su20gxn", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "Persimmon and Orange on Horseback", "color": "#FFC000", "owners": ["S1.Becks - ID#am12su20gxn"]}, {"name": "Wealth on Horseback", "color": "#FFC000", "owners": ["S1.Becks - ID#am12su20gxn"]}, {"name": "Pink Hyacinth", "color": "#70AD47", "owners": ["S20.Aviana - ID#am03i54vn5g", "S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S15.Bmaze - ID#am02v5j5wtr", "S15.Estrella - ID#am02y6ptomn", "S11.HECATE - ID#am02jcwxk17", "S1.Kora Orion - ID#am12aan3c11", "S22.Lucy - ID#am03lrsxhrq", "S20.Mauve - ID#am03cxvggfo", "S12.May Tina - ID#am02j7f9n70", "S39.Meeko - ID#am05upkxhtz", "S5.Renza - ID#am01auzsqhx", "S11.THECheshireCat - ID#am02g0nysiz", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "Purple Hyacinth", "color": "#70AD47", "owners": ["S20.Aviana - ID#am03i54vn5g", "S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S15.Bmaze - ID#am02v5j5wtr", "S15.Estrella - ID#am02y6ptomn", "S11.HECATE - ID#am02jcwxk17", "S1.Kora Orion - ID#am12aan3c11", "S22.Lucy - ID#am03lrsxhrq", "S20.Mauve - ID#am03cxvggfo", "S12.May Tina - ID#am02j7f9n70", "S39.Meeko - ID#am05upkxhtz", "S5.Renza - ID#am01auzsqhx", "S11.THECheshireCat - ID#am02g0nysiz", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "Soft Yellow Hyacinth", "color": "#70AD47", "owners": ["S20.Aviana - ID#am03i54vn5g", "S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S15.Bmaze - ID#am02v5j5wtr", "S15.Estrella - ID#am02y6ptomn", "S11.HECATE - ID#am02jcwxk17", "S1.Kora Orion - ID#am12aan3c11", "S22.Lucy - ID#am03lrsxhrq", "S20.Mauve - ID#am03cxvggfo", "S12.May Tina - ID#am02j7f9n70", "S5.Renza - ID#am01auzsqhx", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "Blue Hydrangea", "color": "#70AD47", "owners": ["S20.Aviana - ID#am03i54vn5g", "S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S15.Bmaze - ID#am02v5j5wtr", "S27.Breezy - ID#am049a57chn", "S15.Estrella - ID#am02y6ptomn", "S11.HECATE - ID#am02jcwxk17", "S1.Kora Orion - ID#am12aan3c11", "S22.Lucy - ID#am03lrsxhrq", "S20.Mauve - ID#am03cxvggfo", "S12.May Tina - ID#am02j7f9n70", "S39.Meeko - ID#am05upkxhtz", "S5.Renza - ID#am01auzsqhx", "S11.THECheshireCat - ID#am02g0nysiz", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "Pink Hydrangea", "color": "#70AD47", "owners": ["S20.Aviana - ID#am03i54vn5g", "S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S15.Bmaze - ID#am02v5j5wtr", "S15.Estrella - ID#am02y6ptomn", "S11.HECATE - ID#am02jcwxk17", "S1.Kora Orion - ID#am12aan3c11", "S22.Lucy - ID#am03lrsxhrq", "S20.Mauve - ID#am03cxvggfo", "S12.May Tina - ID#am02j7f9n70", "S39.Meeko - ID#am05upkxhtz", "S5.Renza - ID#am01auzsqhx", "S11.THECheshireCat - ID#am02g0nysiz", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "Purple Hydrangea", "color": "#70AD47", "owners": ["S20.Aviana - ID#am03i54vn5g", "S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S15.Bmaze - ID#am02v5j5wtr", "S15.Estrella - ID#am02y6ptomn", "S11.HECATE - ID#am02jcwxk17", "S1.Kora Orion - ID#am12aan3c11", "S22.Lucy - ID#am03lrsxhrq", "S20.Mauve - ID#am03cxvggfo", "S12.May Tina - ID#am02j7f9n70", "S39.Meeko - ID#am05upkxhtz", "S5.Renza - ID#am01auzsqhx", "S11.THECheshireCat - ID#am02g0nysiz"]}, {"name": "Blush German Iris", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S15.Estrella - ID#am02y6ptomn", "S41.Mars - ID#am05wfsq7m1", "S12.May Tina - ID#am02j7f9n70"]}, {"name": "Gold and White German Iris", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S19.Bluefirefox - ID#am03hiuwrar", "S15.Bmaze - ID#am02v5j5wtr", "S1.Kora Orion - ID#am12aan3c11", "S12.May Tina - ID#am02j7f9n70"]}, {"name": "Frost White Valley Ixia", "color": "#4472C4", "owners": ["S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S15.Estrella - ID#am02y6ptomn", "S11.HECATE - ID#am02jcwxk17", "S22.Lucy - ID#am03lrsxhrq"]}, {"name": "Apricot Red Ixia Germanica", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S41.Mars - ID#am05wfsq7m1", "S12.May Tina - ID#am02j7f9n70", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "Ice Blue Valley Ixia", "color": "#4472C4", "owners": ["S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S15.Estrella - ID#am02y6ptomn", "S11.HECATE - ID#am02jcwxk17", "S22.Lucy - ID#am03lrsxhrq", "S20.Mauve - ID#am03cxvggfo"]}, {"name": "Peach Pink Valley Ixia", "color": "#4472C4", "owners": ["S20.Aviana - ID#am03i54vn5g", "S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S15.Estrella - ID#am02y6ptomn", "S11.HECATE - ID#am02jcwxk17", "S22.Lucy - ID#am03lrsxhrq", "S20.Mauve - ID#am03cxvggfo", "S11.THECheshireCat - ID#am02g0nysiz"]}, {"name": "Azure Sky Jacquelyn", "color": "#4472C4", "owners": ["S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S11.HECATE - ID#am02jcwxk17", "S1.Kora Orion - ID#am12aan3c11", "S22.Lucy - ID#am03lrsxhrq", "S12.May Tina - ID#am02j7f9n70", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "Crimson Snow Jacquelin", "color": "#4472C4", "owners": ["S1.Becks - ID#am12su20gxn", "S1.Kora Orion - ID#am12aan3c11", "S12.May Tina - ID#am02j7f9n70"]}, {"name": "Peach Blossom Jacquelyn", "color": "#4472C4", "owners": ["S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S15.Bmaze - ID#am02v5j5wtr", "S15.Estrella - ID#am02y6ptomn", "S11.HECATE - ID#am02jcwxk17", "S1.Kora Orion - ID#am12aan3c11", "S22.Lucy - ID#am03lrsxhrq", "S12.May Tina - ID#am02j7f9n70", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "Jasmine", "color": "#70AD47", "owners": ["S20.Aviana - ID#am03i54vn5g", "S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S15.Bmaze - ID#am02v5j5wtr", "S15.Estrella - ID#am02y6ptomn", "S11.HECATE - ID#am02jcwxk17", "S1.Kora Orion - ID#am12aan3c11", "S22.Lucy - ID#am03lrsxhrq", "S41.Mars - ID#am05wfsq7m1", "S20.Mauve - ID#am03cxvggfo", "S12.May Tina - ID#am02j7f9n70", "S5.Renza - ID#am01auzsqhx", "S11.THECheshireCat - ID#am02g0nysiz", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "Bicolor Jasmine", "color": "#7030A0", "owners": ["S20.Aviana - ID#am03i54vn5g", "S1.Becks - ID#am12su20gxn", "S11.HECATE - ID#am02jcwxk17", "S41.Mars - ID#am05wfsq7m1", "S12.May Tina - ID#am02j7f9n70", "S11.THECheshireCat - ID#am02g0nysiz", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "Blue Weeping Jasmine", "color": "#7030A0", "owners": []}, {"name": "Cape Jasmine", "color": "#70AD47", "owners": ["S20.Aviana - ID#am03i54vn5g", "S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S15.Bmaze - ID#am02v5j5wtr", "S15.Estrella - ID#am02y6ptomn", "S11.HECATE - ID#am02jcwxk17", "S1.Kora Orion - ID#am12aan3c11", "S22.Lucy - ID#am03lrsxhrq", "S41.Mars - ID#am05wfsq7m1", "S20.Mauve - ID#am03cxvggfo", "S12.May Tina - ID#am02j7f9n70", "S5.Renza - ID#am01auzsqhx", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "White Drooping Jasmine", "color": "#7030A0", "owners": []}, {"name": "Winter Jasmine", "color": "#4472C4", "owners": ["S20.Aviana - ID#am03i54vn5g", "S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S15.Bmaze - ID#am02v5j5wtr", "S15.Estrella - ID#am02y6ptomn", "S11.HECATE - ID#am02jcwxk17", "S1.Kora Orion - ID#am12aan3c11", "S22.Lucy - ID#am03lrsxhrq", "S20.Mauve - ID#am03cxvggfo", "S12.May Tina - ID#am02j7f9n70", "S39.Meeko - ID#am05upkxhtz", "S5.Renza - ID#am01auzsqhx", "S11.THECheshireCat - ID#am02g0nysiz", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "Joyful Leaps", "color": "#FFC000", "owners": ["S1.Becks - ID#am12su20gxn", "S15.Estrella - ID#am02y6ptomn", "S11.HECATE - ID#am02jcwxk17", "S1.Kora Orion - ID#am12aan3c11", "S41.Mars - ID#am05wfsq7m1"]}, {"name": "Half Veil Kalanchoe", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn"]}, {"name": "Lotus Pink Kalanchoe", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S1.Kora Orion - ID#am12aan3c11", "S41.Mars - ID#am05wfsq7m1", "S12.May Tina - ID#am02j7f9n70", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "Persimmon Red Kalanchoe", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S15.Estrella - ID#am02y6ptomn", "S1.Kora Orion - ID#am12aan3c11"]}, {"name": "Pear Yellow Kerria", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S12.May Tina - ID#am02j7f9n70"]}, {"name": "Blue Kite", "color": "#FFC000", "owners": []}, {"name": "Kite Flower Collection", "color": "#FFC000", "owners": ["S1.Becks - ID#am12su20gxn", "S22.Lucy - ID#am03lrsxhrq"]}, {"name": "Blush Pink Lace Flower", "color": "#4472C4", "owners": ["S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S15.Estrella - ID#am02y6ptomn", "S11.HECATE - ID#am02jcwxk17", "S22.Lucy - ID#am03lrsxhrq"]}, {"name": "Silver White Lace Flower", "color": "#4472C4", "owners": ["S20.Aviana - ID#am03i54vn5g", "S1.Becks - ID#am12su20gxn", "S15.Bmaze - ID#am02v5j5wtr"]}, {"name": "Soft Violet Lace Flower", "color": "#4472C4", "owners": ["S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S12.May Tina - ID#am02j7f9n70"]}, {"name": "Gentle Blue Larkspur", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S1.Kora Orion - ID#am12aan3c11", "S22.Lucy - ID#am03lrsxhrq", "S41.Mars - ID#am05wfsq7m1", "S12.May Tina - ID#am02j7f9n70"]}, {"name": "Peach Blossom Larkspur", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S41.Mars - ID#am05wfsq7m1", "S12.May Tina - ID#am02j7f9n70"]}, {"name": "Soothing Lavender", "color": "#4472C4", "owners": ["S1.Becks - ID#am12su20gxn", "S15.Bmaze - ID#am02v5j5wtr", "S15.Estrella - ID#am02y6ptomn", "S11.HECATE - ID#am02jcwxk17"]}, {"name": "Blush Lewisia", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S22.Lucy - ID#am03lrsxhrq", "S41.Mars - ID#am05wfsq7m1", "S12.May Tina - ID#am02j7f9n70"]}, {"name": "Crystal White Lewisia", "color": "#7030A0", "owners": ["S20.Aviana - ID#am03i54vn5g", "S1.Becks - ID#am12su20gxn", "S1.Kora Orion - ID#am12aan3c11", "S5.Renza - ID#am01auzsqhx"]}, {"name": "Yellow Lewisia", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn"]}, {"name": "Purple Lilac", "color": "#70AD47", "owners": ["S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S11.HECATE - ID#am02jcwxk17", "S1.Kora Orion - ID#am12aan3c11", "S22.Lucy - ID#am03lrsxhrq", "S41.Mars - ID#am05wfsq7m1", "S20.Mauve - ID#am03cxvggfo", "S12.May Tina - ID#am02j7f9n70"]}, {"name": "Yellow Lilac", "color": "#70AD47", "owners": ["S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S11.HECATE - ID#am02jcwxk17", "S1.Kora Orion - ID#am12aan3c11", "S41.Mars - ID#am05wfsq7m1", "S20.Mauve - ID#am03cxvggfo"]}, {"name": "Lily of the Valley", "color": "#70AD47", "owners": ["S20.Aviana - ID#am03i54vn5g", "S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S15.Bmaze - ID#am02v5j5wtr", "S27.Breezy - ID#am049a57chn", "S15.Estrella - ID#am02y6ptomn", "S11.HECATE - ID#am02jcwxk17", "S22.Lucy - ID#am03lrsxhrq", "S20.Mauve - ID#am03cxvggfo", "S12.May Tina - ID#am02j7f9n70", "S39.Meeko - ID#am05upkxhtz", "S5.Renza - ID#am01auzsqhx", "S11.THECheshireCat - ID#am02g0nysiz", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "Pink Peruvian Lily", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S19.Bluefirefox - ID#am03hiuwrar", "S11.HECATE - ID#am02jcwxk17", "S22.Lucy - ID#am03lrsxhrq", "S41.Mars - ID#am05wfsq7m1"]}, {"name": "Crimson Glory Lily", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S1.Kora Orion - ID#am12aan3c11", "S12.May Tina - ID#am02j7f9n70", "S5.Renza - ID#am01auzsqhx", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "Flame Glory Lily", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S22.Lucy - ID#am03lrsxhrq", "S12.May Tina - ID#am02j7f9n70"]}, {"name": "Green Peruvian Lily", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn"]}, {"name": "Oriental Lily", "color": "#4472C4", "owners": ["S20.Aviana - ID#am03i54vn5g", "S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S15.Bmaze - ID#am02v5j5wtr", "S15.Estrella - ID#am02y6ptomn", "S11.HECATE - ID#am02jcwxk17", "S1.Kora Orion - ID#am12aan3c11", "S22.Lucy - ID#am03lrsxhrq", "S20.Mauve - ID#am03cxvggfo", "S12.May Tina - ID#am02j7f9n70", "S39.Meeko - ID#am05upkxhtz", "S5.Renza - ID#am01auzsqhx", "S11.THECheshireCat - ID#am02g0nysiz", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "Palace Lantern Lily", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S15.Estrella - ID#am02y6ptomn", "S41.Mars - ID#am05wfsq7m1"]}, {"name": "Pink Lily", "color": "#70AD47", "owners": ["S20.Aviana - ID#am03i54vn5g", "S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S15.Bmaze - ID#am02v5j5wtr", "S27.Breezy - ID#am049a57chn", "S15.Estrella - ID#am02y6ptomn", "S11.HECATE - ID#am02jcwxk17", "S22.Lucy - ID#am03lrsxhrq", "S20.Mauve - ID#am03cxvggfo", "S12.May Tina - ID#am02j7f9n70", "S39.Meeko - ID#am05upkxhtz", "S5.Renza - ID#am01auzsqhx", "S11.THECheshireCat - ID#am02g0nysiz", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "Pink Glory Lily", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S15.Bmaze - ID#am02v5j5wtr", "S15.Estrella - ID#am02y6ptomn", "S11.HECATE - ID#am02jcwxk17", "S1.Kora Orion - ID#am12aan3c11", "S22.Lucy - ID#am03lrsxhrq", "S20.Mauve - ID#am03cxvggfo", "S12.May Tina - ID#am02j7f9n70", "S5.Renza - ID#am01auzsqhx", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "Purple Calla Lily", "color": "#70AD47", "owners": ["S20.Aviana - ID#am03i54vn5g", "S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S15.Bmaze - ID#am02v5j5wtr", "S15.Estrella - ID#am02y6ptomn", "S11.HECATE - ID#am02jcwxk17", "S22.Lucy - ID#am03lrsxhrq", "S41.Mars - ID#am05wfsq7m1", "S20.Mauve - ID#am03cxvggfo", "S12.May Tina - ID#am02j7f9n70", "S39.Meeko - ID#am05upkxhtz", "S5.Renza - ID#am01auzsqhx", "S11.THECheshireCat - ID#am02g0nysiz", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "Red Calla Lily", "color": "#70AD47", "owners": ["S20.Aviana - ID#am03i54vn5g", "S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S15.Bmaze - ID#am02v5j5wtr", "S15.Estrella - ID#am02y6ptomn", "S11.HECATE - ID#am02jcwxk17", "S22.Lucy - ID#am03lrsxhrq", "S20.Mauve - ID#am03cxvggfo", "S12.May Tina - ID#am02j7f9n70", "S39.Meeko - ID#am05upkxhtz", "S5.Renza - ID#am01auzsqhx", "S11.THECheshireCat - ID#am02g0nysiz", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "Red Peruvian Lily", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S41.Mars - ID#am05wfsq7m1"]}, {"name": "Red Spider Lily", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S15.Bmaze - ID#am02v5j5wtr", "S15.Estrella - ID#am02y6ptomn", "S11.HECATE - ID#am02jcwxk17", "S1.Kora Orion - ID#am12aan3c11", "S22.Lucy - ID#am03lrsxhrq", "S41.Mars - ID#am05wfsq7m1", "S20.Mauve - ID#am03cxvggfo", "S12.May Tina - ID#am02j7f9n70", "S39.Meeko - ID#am05upkxhtz", "S5.Renza - ID#am01auzsqhx", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "Sacred Heart Lily", "color": "#70AD47", "owners": ["S1.Becks - ID#am12su20gxn"]}, {"name": "White Lily", "color": "#70AD47", "owners": ["S20.Aviana - ID#am03i54vn5g", "S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S15.Bmaze - ID#am02v5j5wtr", "S27.Breezy - ID#am049a57chn", "S15.Estrella - ID#am02y6ptomn", "S11.HECATE - ID#am02jcwxk17", "S22.Lucy - ID#am03lrsxhrq", "S20.Mauve - ID#am03cxvggfo", "S12.May Tina - ID#am02j7f9n70", "S39.Meeko - ID#am05upkxhtz", "S5.Renza - ID#am01auzsqhx", "S11.THECheshireCat - ID#am02g0nysiz", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "Yellow Lily", "color": "#70AD47", "owners": ["S20.Aviana - ID#am03i54vn5g", "S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S15.Bmaze - ID#am02v5j5wtr", "S27.Breezy - ID#am049a57chn", "S15.Estrella - ID#am02y6ptomn", "S11.HECATE - ID#am02jcwxk17", "S22.Lucy - ID#am03lrsxhrq", "S20.Mauve - ID#am03cxvggfo", "S12.May Tina - ID#am02j7f9n70", "S39.Meeko - ID#am05upkxhtz", "S5.Renza - ID#am01auzsqhx", "S11.THECheshireCat - ID#am02g0nysiz", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "Yellow Calla Lily", "color": "#70AD47", "owners": ["S20.Aviana - ID#am03i54vn5g", "S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S15.Bmaze - ID#am02v5j5wtr", "S15.Estrella - ID#am02y6ptomn", "S11.HECATE - ID#am02jcwxk17", "S22.Lucy - ID#am03lrsxhrq", "S20.Mauve - ID#am03cxvggfo", "S12.May Tina - ID#am02j7f9n70", "S39.Meeko - ID#am05upkxhtz", "S5.Renza - ID#am01auzsqhx", "S11.THECheshireCat - ID#am02g0nysiz", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "Amethyst Lilyturf", "color": "#4472C4", "owners": ["S1.Becks - ID#am12su20gxn", "S15.Estrella - ID#am02y6ptomn"]}, {"name": "Frost Blue Lilyturf", "color": "#4472C4", "owners": ["S1.Becks - ID#am12su20gxn"]}, {"name": "Snow White Lilyturf", "color": "#4472C4", "owners": ["S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S11.HECATE - ID#am02jcwxk17", "S22.Lucy - ID#am03lrsxhrq"]}, {"name": "Frosted Liriope", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S1.Kora Orion - ID#am12aan3c11", "S41.Mars - ID#am05wfsq7m1", "S12.May Tina - ID#am02j7f9n70", "S5.Renza - ID#am01auzsqhx"]}, {"name": "Elegant Westwind Lotus", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S41.Mars - ID#am05wfsq7m1"]}, {"name": "Starry Lotus", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S41.Mars - ID#am05wfsq7m1"]}, {"name": "Golden Lycoris", "color": "#4472C4", "owners": ["S20.Aviana - ID#am03i54vn5g", "S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S15.Estrella - ID#am02y6ptomn", "S11.HECATE - ID#am02jcwxk17", "S22.Lucy - ID#am03lrsxhrq", "S20.Mauve - ID#am03cxvggfo", "S12.May Tina - ID#am02j7f9n70", "S39.Meeko - ID#am05upkxhtz", "S5.Renza - ID#am01auzsqhx", "S11.THECheshireCat - ID#am02g0nysiz", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "Dusky Purple Magnolia", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S1.Kora Orion - ID#am12aan3c11", "S41.Mars - ID#am05wfsq7m1", "S12.May Tina - ID#am02j7f9n70"]}, {"name": "Pearl Magnolia", "color": "#FFC000", "owners": ["S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S15.Estrella - ID#am02y6ptomn", "S11.HECATE - ID#am02jcwxk17", "S1.Kora Orion - ID#am12aan3c11", "S41.Mars - ID#am05wfsq7m1", "S12.May Tina - ID#am02j7f9n70", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "Pink Magnolia", "color": "#FFC000", "owners": ["S1.Becks - ID#am12su20gxn", "S11.HECATE - ID#am02jcwxk17"]}, {"name": "Soaring Yellow Magnolia", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S11.HECATE - ID#am02jcwxk17", "S1.Kora Orion - ID#am12aan3c11", "S41.Mars - ID#am05wfsq7m1", "S12.May Tina - ID#am02j7f9n70", "S5.Renza - ID#am01auzsqhx"]}, {"name": "Deep Blue Meconopsis", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S1.Kora Orion - ID#am12aan3c11", "S20.Mauve - ID#am03cxvggfo"]}, {"name": "Dusky Purple Meconopsis", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S11.HECATE - ID#am02jcwxk17", "S1.Kora Orion - ID#am12aan3c11", "S41.Mars - ID#am05wfsq7m1", "S20.Mauve - ID#am03cxvggfo"]}, {"name": "Light Yellow Meconopsis", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S15.Bmaze - ID#am02v5j5wtr", "S1.Kora Orion - ID#am12aan3c11"]}, {"name": "Pink Mondo Grass", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S15.Estrella - ID#am02y6ptomn"]}, {"name": "Purple Mondo Grass Flower", "color": "#4472C4", "owners": ["S1.Becks - ID#am12su20gxn", "S11.HECATE - ID#am02jcwxk17"]}, {"name": "Apricot Moon", "color": "#FF0000", "owners": ["S1.Becks - ID#am12su20gxn", "S41.Mars - ID#am05wfsq7m1"]}, {"name": "Bright Moon", "color": "#FF0000", "owners": ["S1.Becks - ID#am12su20gxn", "S1.Kora Orion - ID#am12aan3c11"]}, {"name": "Plum Moon", "color": "#FF0000", "owners": ["S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S1.Kora Orion - ID#am12aan3c11", "S12.May Tina - ID#am02j7f9n70"]}, {"name": "Reedy Moon", "color": "#FF0000", "owners": ["S1.Becks - ID#am12su20gxn", "S1.Kora Orion - ID#am12aan3c11", "S12.May Tina - ID#am02j7f9n70"]}, {"name": "Willow Moon", "color": "#FF0000", "owners": ["S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S15.Estrella - ID#am02y6ptomn", "S41.Mars - ID#am05wfsq7m1"]}, {"name": "Moonlit Ripples", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S15.Estrella - ID#am02y6ptomn", "S1.Kora Orion - ID#am12aan3c11", "S41.Mars - ID#am05wfsq7m1", "S12.May Tina - ID#am02j7f9n70"]}, {"name": "Blush Multiflora", "color": "#70AD47", "owners": ["S1.Becks - ID#am12su20gxn"]}, {"name": "Rosy Multiflora", "color": "#70AD47", "owners": ["S1.Becks - ID#am12su20gxn"]}, {"name": "Snow White Multiflora", "color": "#70AD47", "owners": []}, {"name": "Pure White Murraya", "color": "#70AD47", "owners": ["S1.Becks - ID#am12su20gxn"]}, {"name": "Pink Cizi Mushroom", "color": "#7030A0", "owners": []}, {"name": "Purple Cizi Mushroom", "color": "#7030A0", "owners": []}, {"name": "Narcissus", "color": "#70AD47", "owners": ["S20.Aviana - ID#am03i54vn5g", "S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S15.Bmaze - ID#am02v5j5wtr", "S15.Estrella - ID#am02y6ptomn", "S11.HECATE - ID#am02jcwxk17", "S22.Lucy - ID#am03lrsxhrq", "S12.May Tina - ID#am02j7f9n70", "S39.Meeko - ID#am05upkxhtz", "S5.Renza - ID#am01auzsqhx", "S11.THECheshireCat - ID#am02g0nysiz", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "Nightfall Fragrance", "color": "#FFC000", "owners": ["S1.Becks - ID#am12su20gxn", "S11.HECATE - ID#am02jcwxk17", "S15.Bmaze - ID#am02v5j5wtr", "S15.Estrella - ID#am02y6ptomn"]}, {"name": "Azure Oleander", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S41.Mars - ID#am05wfsq7m1", "S12.May Tina - ID#am02j7f9n70", "S5.Renza - ID#am01auzsqhx"]}, {"name": "Crimson Purple Oleander", "color": "#4472C4", "owners": ["S1.Becks - ID#am12su20gxn", "S11.HECATE - ID#am02jcwxk17", "S12.May Tina - ID#am02j7f9n70"]}, {"name": "Pale Pink Oleander", "color": "#4472C4", "owners": ["S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S1.Kora Orion - ID#am12aan3c11", "S12.May Tina - ID#am02j7f9n70"]}, {"name": "Autumn Maple Dancing Orchid", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S15.Estrella - ID#am02y6ptomn", "S11.HECATE - ID#am02jcwxk17", "S1.Kora Orion - ID#am12aan3c11", "S41.Mars - ID#am05wfsq7m1"]}, {"name": "Cherry Red Dancing Orchid", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S11.HECATE - ID#am02jcwxk17", "S1.Kora Orion - ID#am12aan3c11", "S41.Mars - ID#am05wfsq7m1", "S12.May Tina - ID#am02j7f9n70"]}, {"name": "Vermillion Flame Orchid", "color": "#7030A0", "owners": ["S20.Aviana - ID#am03i54vn5g", "S1.Becks - ID#am12su20gxn", "S41.Mars - ID#am05wfsq7m1", "S12.May Tina - ID#am02j7f9n70", "S39.Meeko - ID#am05upkxhtz", "S11.THECheshireCat - ID#am02g0nysiz"]}, {"name": "Yellow Dancing Orchid", "color": "#7030A0", "owners": ["S20.Aviana - ID#am03i54vn5g", "S1.Becks - ID#am12su20gxn", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "Misty Pink Orithogalum", "color": "#4472C4", "owners": ["S15.Estrella - ID#am02y6ptomn"]}, {"name": "Osmanthus on Jade Boughs", "color": "#FFC000", "owners": ["S1.Becks - ID#am12su20gxn"]}, {"name": "Cinnabar Osmanthus", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S1.Kora Orion - ID#am12aan3c11"]}, {"name": "Wavy Leaf Golden Osmanthus", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S20.Mauve - ID#am03cxvggfo"]}, {"name": "White Osmanthus", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S1.Kora Orion - ID#am12aan3c11", "S12.May Tina - ID#am02j7f9n70", "S11.THECheshireCat - ID#am02g0nysiz"]}, {"name": "Golden Oxalis", "color": "#4472C4", "owners": ["S1.Becks - ID#am12su20gxn", "S1.Kora Orion - ID#am12aan3c11"]}, {"name": "Pink White Oxalis", "color": "#4472C4", "owners": ["S1.Becks - ID#am12su20gxn", "S1.Kora Orion - ID#am12aan3c11"]}, {"name": "Yellow White Oxalis", "color": "#4472C4", "owners": ["S1.Becks - ID#am12su20gxn", "S1.Kora Orion - ID#am12aan3c11"]}, {"name": "Blue leaf Sago Palm", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S11.HECATE - ID#am02jcwxk17", "S22.Lucy - ID#am03lrsxhrq", "S41.Mars - ID#am05wfsq7m1"]}, {"name": "Greenleaf Sago Palm", "color": "#4472C4", "owners": ["S1.Becks - ID#am12su20gxn", "S11.HECATE - ID#am02jcwxk17", "S1.Kora Orion - ID#am12aan3c11", "S22.Lucy - ID#am03lrsxhrq", "S12.May Tina - ID#am02j7f9n70", "S11.THECheshireCat - ID#am02g0nysiz"]}, {"name": "Blessed Celestial Peach", "color": "#FFC000", "owners": ["S1.Becks - ID#am12su20gxn"]}, {"name": "Pink Peach Blossom", "color": "#70AD47", "owners": ["S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S15.Estrella - ID#am02y6ptomn", "S11.HECATE - ID#am02jcwxk17", "S22.Lucy - ID#am03lrsxhrq", "S41.Mars - ID#am05wfsq7m1", "S20.Mauve - ID#am03cxvggfo", "S12.May Tina - ID#am02j7f9n70", "S11.THECheshireCat - ID#am02g0nysiz", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "White Pear Blossom", "color": "#4472C4", "owners": []}, {"name": "Amethyst Peony", "color": "#FFC000", "owners": ["S1.Becks - ID#am12su20gxn", "S41.Mars - ID#am05wfsq7m1", "S12.May Tina - ID#am02j7f9n70"]}, {"name": "Blooming Pink Peony", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S15.Estrella - ID#am02y6ptomn", "S41.Mars - ID#am05wfsq7m1"]}, {"name": "Clear Ripples Peony", "color": "#FFC000", "owners": ["S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S22.Lucy - ID#am03lrsxhrq", "S41.Mars - ID#am05wfsq7m1", "S12.May Tina - ID#am02j7f9n70"]}, {"name": "Cloud Brocade Peony", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S11.HECATE - ID#am02jcwxk17", "S22.Lucy - ID#am03lrsxhrq"]}, {"name": "Green Mountain Peony", "color": "#FF0000", "owners": ["S1.Becks - ID#am12su20gxn"]}, {"name": "Jade Radiance Peony", "color": "#FFC000", "owners": ["S1.Becks - ID#am12su20gxn", "S41.Mars - ID#am05wfsq7m1", "S12.May Tina - ID#am02j7f9n70"]}, {"name": "Magenta Peony", "color": "#7030A0", "owners": ["S19.Bluefirefox - ID#am03hiuwrar", "S11.HECATE - ID#am02jcwxk17", "S41.Mars - ID#am05wfsq7m1", "S20.Mauve - ID#am03cxvggfo", "S11.THECheshireCat - ID#am02g0nysiz"]}, {"name": "Peach Fernleaf Peony", "color": "#4472C4", "owners": []}, {"name": "Red Fernleaf Peony", "color": "#4472C4", "owners": []}, {"name": "Rouge Peony", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S15.Bmaze - ID#am02v5j5wtr", "S20.Mauve - ID#am03cxvggfo"]}, {"name": "White Peony", "color": "#7030A0", "owners": ["S19.Bluefirefox - ID#am03hiuwrar", "S11.HECATE - ID#am02jcwxk17", "S22.Lucy - ID#am03lrsxhrq"]}, {"name": "Yellow Peony", "color": "#7030A0", "owners": ["S19.Bluefirefox - ID#am03hiuwrar", "S11.HECATE - ID#am02jcwxk17", "S41.Mars - ID#am05wfsq7m1", "S11.THECheshireCat - ID#am02g0nysiz"]}, {"name": "Persian Silk Tree", "color": "#70AD47", "owners": ["S20.Aviana - ID#am03i54vn5g", "S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S15.Bmaze - ID#am02v5j5wtr", "S15.Estrella - ID#am02y6ptomn", "S11.HECATE - ID#am02jcwxk17", "S22.Lucy - ID#am03lrsxhrq", "S20.Mauve - ID#am03cxvggfo", "S12.May Tina - ID#am02j7f9n70", "S39.Meeko - ID#am05upkxhtz", "S5.Renza - ID#am01auzsqhx", "S11.THECheshireCat - ID#am02g0nysiz", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "Persimmon Blessings", "color": "#FFC000", "owners": ["S1.Becks - ID#am12su20gxn", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "Bright Yellow Petunia", "color": "#4472C4", "owners": ["S20.Aviana - ID#am03i54vn5g", "S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S15.Bmaze - ID#am02v5j5wtr", "S15.Estrella - ID#am02y6ptomn", "S11.HECATE - ID#am02jcwxk17", "S22.Lucy - ID#am03lrsxhrq", "S20.Mauve - ID#am03cxvggfo", "S12.May Tina - ID#am02j7f9n70", "S39.Meeko - ID#am05upkxhtz", "S5.Renza - ID#am01auzsqhx", "S11.THECheshireCat - ID#am02g0nysiz", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "Ice Blue Petunia", "color": "#7030A0", "owners": ["S20.Aviana - ID#am03i54vn5g", "S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S15.Bmaze - ID#am02v5j5wtr", "S15.Estrella - ID#am02y6ptomn", "S11.HECATE - ID#am02jcwxk17", "S22.Lucy - ID#am03lrsxhrq", "S41.Mars - ID#am05wfsq7m1", "S20.Mauve - ID#am03cxvggfo", "S12.May Tina - ID#am02j7f9n70", "S39.Meeko - ID#am05upkxhtz", "S5.Renza - ID#am01auzsqhx", "S11.THECheshireCat - ID#am02g0nysiz", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "Pale Pink Petunia", "color": "#4472C4", "owners": ["S20.Aviana - ID#am03i54vn5g", "S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S15.Bmaze - ID#am02v5j5wtr", "S15.Estrella - ID#am02y6ptomn", "S11.HECATE - ID#am02jcwxk17", "S22.Lucy - ID#am03lrsxhrq", "S20.Mauve - ID#am03cxvggfo", "S12.May Tina - ID#am02j7f9n70", "S39.Meeko - ID#am05upkxhtz", "S5.Renza - ID#am01auzsqhx", "S11.THECheshireCat - ID#am02g0nysiz", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "Phalenopsis", "color": "#70AD47", "owners": ["S20.Aviana - ID#am03i54vn5g", "S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S15.Bmaze - ID#am02v5j5wtr", "S15.Estrella - ID#am02y6ptomn", "S11.HECATE - ID#am02jcwxk17", "S22.Lucy - ID#am03lrsxhrq", "S20.Mauve - ID#am03cxvggfo", "S12.May Tina - ID#am02j7f9n70", "S39.Meeko - ID#am05upkxhtz", "S5.Renza - ID#am01auzsqhx", "S11.THECheshireCat - ID#am02g0nysiz", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "Pincushion Apricot", "color": "#4472C4", "owners": []}, {"name": "Flame Pincushion", "color": "#4472C4", "owners": ["S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S11.HECATE - ID#am02jcwxk17", "S20.Mauve - ID#am03cxvggfo", "S12.May Tina - ID#am02j7f9n70", "S11.THECheshireCat - ID#am02g0nysiz"]}, {"name": "Honey Yellow Pincushion", "color": "#4472C4", "owners": ["S20.Aviana - ID#am03i54vn5g", "S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S1.Kora Orion - ID#am12aan3c11", "S41.Mars - ID#am05wfsq7m1", "S12.May Tina - ID#am02j7f9n70"]}, {"name": "Dark Purple Poppy", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S15.Estrella - ID#am02y6ptomn", "S11.HECATE - ID#am02jcwxk17", "S1.Kora Orion - ID#am12aan3c11", "S22.Lucy - ID#am03lrsxhrq", "S41.Mars - ID#am05wfsq7m1", "S39.Meeko - ID#am05upkxhtz"]}, {"name": "Orange Poppy", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S22.Lucy - ID#am03lrsxhrq", "S41.Mars - ID#am05wfsq7m1", "S12.May Tina - ID#am02j7f9n70", "S39.Meeko - ID#am05upkxhtz"]}, {"name": "Soft Red Poppy", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S15.Estrella - ID#am02y6ptomn", "S11.HECATE - ID#am02jcwxk17", "S22.Lucy - ID#am03lrsxhrq", "S41.Mars - ID#am05wfsq7m1", "S12.May Tina - ID#am02j7f9n70", "S39.Meeko - ID#am05upkxhtz"]}, {"name": "Azure Evening Primrose", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S15.Estrella - ID#am02y6ptomn", "S11.HECATE - ID#am02jcwxk17", "S1.Kora Orion - ID#am12aan3c11", "S41.Mars - ID#am05wfsq7m1", "S39.Meeko - ID#am05upkxhtz"]}, {"name": "Butter Yellow Primrose", "color": "#4472C4", "owners": ["S20.Mauve - ID#am03cxvggfo"]}, {"name": "Peach Pink Primrose", "color": "#4472C4", "owners": ["S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S41.Mars - ID#am05wfsq7m1"]}, {"name": "Pink Evening Primrose", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S15.Bmaze - ID#am02v5j5wtr", "S15.Estrella - ID#am02y6ptomn", "S1.Kora Orion - ID#am12aan3c11", "S22.Lucy - ID#am03lrsxhrq", "S12.May Tina - ID#am02j7f9n70", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "Scarlet Primrose", "color": "#4472C4", "owners": ["S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S11.HECATE - ID#am02jcwxk17", "S41.Mars - ID#am05wfsq7m1"]}, {"name": "Yellow Evening Primrose", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S12.May Tina - ID#am02j7f9n70"]}, {"name": "Azure King Protea", "color": "#FFC000", "owners": ["S1.Becks - ID#am12su20gxn"]}, {"name": "Radiant King Protea", "color": "#FFC000", "owners": ["S1.Becks - ID#am12su20gxn"]}, {"name": "Scarlet King Protea", "color": "#FFC000", "owners": ["S1.Becks - ID#am12su20gxn", "S15.Estrella - ID#am02y6ptomn", "S1.Kora Orion - ID#am12aan3c11", "S5.Renza - ID#am01auzsqhx", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "Custard Ranunculus", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S1.Kora Orion - ID#am12aan3c11", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "Orange Sunset Ranunculus", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S1.Kora Orion - ID#am12aan3c11", "S12.May Tina - ID#am02j7f9n70"]}, {"name": "Peach Blossom Ranunculus", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S1.Kora Orion - ID#am12aan3c11"]}, {"name": "Peach Cloud Rosa Banksiae", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S1.Kora Orion - ID#am12aan3c11", "S41.Mars - ID#am05wfsq7m1", "S12.May Tina - ID#am02j7f9n70"]}, {"name": "Pure White Rosa Banksiae", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S22.Lucy - ID#am03lrsxhrq", "S41.Mars - ID#am05wfsq7m1", "S12.May Tina - ID#am02j7f9n70"]}, {"name": "Spring Dawn Rosa Banksiae", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S1.Kora Orion - ID#am12aan3c11", "S41.Mars - ID#am05wfsq7m1", "S20.Mauve - ID#am03cxvggfo", "S12.May Tina - ID#am02j7f9n70"]}, {"name": "Blush Tinted Cloudlight Rose", "color": "#FFC000", "owners": ["S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S41.Mars - ID#am05wfsq7m1"]}, {"name": "Champagne Rose", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S15.Bmaze - ID#am02v5j5wtr", "S27.Breezy - ID#am049a57chn", "S11.HECATE - ID#am02jcwxk17", "S1.Kora Orion - ID#am12aan3c11", "S20.Mauve - ID#am03cxvggfo", "S12.May Tina - ID#am02j7f9n70", "S5.Renza - ID#am01auzsqhx", "S11.THECheshireCat - ID#am02g0nysiz", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "Cherry Pink Dancing Rose", "color": "#FFC000", "owners": ["S1.Becks - ID#am12su20gxn", "S1.Kora Orion - ID#am12aan3c11", "S41.Mars - ID#am05wfsq7m1", "S12.May Tina - ID#am02j7f9n70"]}, {"name": "Dawnlit Orange Rose", "color": "#FFC000", "owners": ["S11.HECATE - ID#am02jcwxk17", "S41.Mars - ID#am05wfsq7m1"]}, {"name": "Icy Blue Dancing Rose", "color": "#FFC000", "owners": ["S1.Becks - ID#am12su20gxn", "S1.Kora Orion - ID#am12aan3c11", "S41.Mars - ID#am05wfsq7m1", "S12.May Tina - ID#am02j7f9n70", "S5.Renza - ID#am01auzsqhx"]}, {"name": "Oriole Rose", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S1.Kora Orion - ID#am12aan3c11", "S41.Mars - ID#am05wfsq7m1", "S12.May Tina - ID#am02j7f9n70"]}, {"name": "Pink Rose", "color": "#70AD47", "owners": ["S20.Aviana - ID#am03i54vn5g", "S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S15.Bmaze - ID#am02v5j5wtr", "S15.Estrella - ID#am02y6ptomn", "S11.HECATE - ID#am02jcwxk17", "S22.Lucy - ID#am03lrsxhrq", "S12.May Tina - ID#am02j7f9n70", "S39.Meeko - ID#am05upkxhtz", "S5.Renza - ID#am01auzsqhx", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "Pink China Rose", "color": "#4472C4", "owners": ["S1.Becks - ID#am12su20gxn", "S15.Estrella - ID#am02y6ptomn", "S11.HECATE - ID#am02jcwxk17", "S12.May Tina - ID#am02j7f9n70", "S5.Renza - ID#am01auzsqhx", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "Red Rose", "color": "#70AD47", "owners": ["S20.Aviana - ID#am03i54vn5g", "S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S15.Bmaze - ID#am02v5j5wtr", "S15.Estrella - ID#am02y6ptomn", "S11.HECATE - ID#am02jcwxk17", "S1.Kora Orion - ID#am12aan3c11", "S22.Lucy - ID#am03lrsxhrq", "S20.Mauve - ID#am03cxvggfo", "S12.May Tina - ID#am02j7f9n70", "S39.Meeko - ID#am05upkxhtz", "S5.Renza - ID#am01auzsqhx", "S11.THECheshireCat - ID#am02g0nysiz", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "Sunlit Yellow Rose", "color": "#FFC000", "owners": ["S1.Becks - ID#am12su20gxn", "S41.Mars - ID#am05wfsq7m1"]}, {"name": "Sunny Hill Rose", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S15.Estrella - ID#am02y6ptomn", "S1.Kora Orion - ID#am12aan3c11", "S22.Lucy - ID#am03lrsxhrq", "S41.Mars - ID#am05wfsq7m1", "S12.May Tina - ID#am02j7f9n70"]}, {"name": "Twilight Mist Rose", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S1.Kora Orion - ID#am12aan3c11", "S5.Renza - ID#am01auzsqhx"]}, {"name": "Yellow Rose", "color": "#70AD47", "owners": ["S20.Aviana - ID#am03i54vn5g", "S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S15.Bmaze - ID#am02v5j5wtr", "S15.Estrella - ID#am02y6ptomn", "S11.HECATE - ID#am02jcwxk17", "S22.Lucy - ID#am03lrsxhrq", "S20.Mauve - ID#am03cxvggfo", "S12.May Tina - ID#am02j7f9n70", "S39.Meeko - ID#am05upkxhtz", "S5.Renza - ID#am01auzsqhx", "S11.THECheshireCat - ID#am02g0nysiz", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "Aster Saffron", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S1.Kora Orion - ID#am12aan3c11"]}, {"name": "Silver Waves", "color": "#FFC000", "owners": ["S1.Becks - ID#am12su20gxn", "S11.HECATE - ID#am02jcwxk17", "S41.Mars - ID#am05wfsq7m1", "S12.May Tina - ID#am02j7f9n70"]}, {"name": "Azure Snapdragon", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S41.Mars - ID#am05wfsq7m1"]}, {"name": "Blush Snapdragon", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S11.HECATE - ID#am02jcwxk17"]}, {"name": "Crimson Snapdragon", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S11.HECATE - ID#am02jcwxk17", "S22.Lucy - ID#am03lrsxhrq", "S41.Mars - ID#am05wfsq7m1", "S20.Mauve - ID#am03cxvggfo"]}, {"name": "Jade Violet Snowgrass", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S1.Kora Orion - ID#am12aan3c11", "S12.May Tina - ID#am02j7f9n70"]}, {"name": "Frost White Speedwell", "color": "#4472C4", "owners": ["S20.Aviana - ID#am03i54vn5g", "S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S15.Bmaze - ID#am02v5j5wtr", "S15.Estrella - ID#am02y6ptomn", "S11.HECATE - ID#am02jcwxk17", "S1.Kora Orion - ID#am12aan3c11", "S20.Mauve - ID#am03cxvggfo", "S12.May Tina - ID#am02j7f9n70", "S5.Renza - ID#am01auzsqhx", "S11.THECheshireCat - ID#am02g0nysiz", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "Pale Pink Speedwell", "color": "#4472C4", "owners": ["S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S15.Bmaze - ID#am02v5j5wtr", "S11.HECATE - ID#am02jcwxk17", "S1.Kora Orion - ID#am12aan3c11", "S12.May Tina - ID#am02j7f9n70", "S5.Renza - ID#am01auzsqhx", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "Star Blue Speedwell", "color": "#4472C4", "owners": ["S1.Becks - ID#am12su20gxn", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "Light Pink Spirea", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S1.Kora Orion - ID#am12aan3c11", "S41.Mars - ID#am05wfsq7m1", "S12.May Tina - ID#am02j7f9n70"]}, {"name": "Silver White Spirea", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S1.Kora Orion - ID#am12aan3c11", "S41.Mars - ID#am05wfsq7m1", "S12.May Tina - ID#am02j7f9n70"]}, {"name": "Spirit Pine in Starlight", "color": "#FFC000", "owners": ["S1.Becks - ID#am12su20gxn", "S12.May Tina - ID#am02j7f9n70"]}, {"name": "Spring Fireworks", "color": "#FF0000", "owners": ["S1.Becks - ID#am12su20gxn"]}, {"name": "Apricot Spring Robe", "color": "#FFC000", "owners": ["S1.Becks - ID#am12su20gxn", "S1.Kora Orion - ID#am12aan3c11", "S41.Mars - ID#am05wfsq7m1", "S12.May Tina - ID#am02j7f9n70"]}, {"name": "Star of Bethlehem", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S15.Bmaze - ID#am02v5j5wtr", "S15.Estrella - ID#am02y6ptomn", "S11.HECATE - ID#am02jcwxk17", "S1.Kora Orion - ID#am12aan3c11", "S22.Lucy - ID#am03lrsxhrq", "S41.Mars - ID#am05wfsq7m1", "S20.Mauve - ID#am03cxvggfo", "S12.May Tina - ID#am02j7f9n70", "S39.Meeko - ID#am05upkxhtz", "S5.Renza - ID#am01auzsqhx", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "Starlit Blossom", "color": "#FF0000", "owners": ["S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S12.May Tina - ID#am02j7f9n70"]}, {"name": "Starlit Spirit Blossom", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S15.Estrella - ID#am02y6ptomn", "S1.Kora Orion - ID#am12aan3c11", "S41.Mars - ID#am05wfsq7m1", "S12.May Tina - ID#am02j7f9n70", "S39.Meeko - ID#am05upkxhtz"]}, {"name": "Sunflower", "color": "#70AD47", "owners": ["S20.Aviana - ID#am03i54vn5g", "S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S15.Bmaze - ID#am02v5j5wtr", "S15.Estrella - ID#am02y6ptomn", "S11.HECATE - ID#am02jcwxk17", "S22.Lucy - ID#am03lrsxhrq", "S20.Mauve - ID#am03cxvggfo", "S12.May Tina - ID#am02j7f9n70", "S39.Meeko - ID#am05upkxhtz", "S5.Renza - ID#am01auzsqhx", "S11.THECheshireCat - ID#am02g0nysiz", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "Suzhou Misty Rain", "color": "#FFC000", "owners": ["S1.Becks - ID#am12su20gxn", "S1.Kora Orion - ID#am12aan3c11", "S41.Mars - ID#am05wfsq7m1", "S12.May Tina - ID#am02j7f9n70", "S5.Renza - ID#am01auzsqhx"]}, {"name": "Blue Sweet Pea", "color": "#4472C4", "owners": ["S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S1.Kora Orion - ID#am12aan3c11", "S12.May Tina - ID#am02j7f9n70", "S5.Renza - ID#am01auzsqhx", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "Lavender Sweet Pea", "color": "#4472C4", "owners": ["S1.Becks - ID#am12su20gxn", "S15.Bmaze - ID#am02v5j5wtr", "S11.HECATE - ID#am02jcwxk17", "S1.Kora Orion - ID#am12aan3c11", "S12.May Tina - ID#am02j7f9n70", "S5.Renza - ID#am01auzsqhx", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "Misty Sweet Pea", "color": "#4472C4", "owners": ["S1.Becks - ID#am12su20gxn", "S1.Kora Orion - ID#am12aan3c11"]}, {"name": "Sweet Puff", "color": "#FFC000", "owners": ["S1.Becks - ID#am12su20gxn", "S15.Estrella - ID#am02y6ptomn", "S11.HECATE - ID#am02jcwxk17", "S12.May Tina - ID#am02j7f9n70", "S5.Renza - ID#am01auzsqhx", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "Cloud Teddy", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S15.Bmaze - ID#am02v5j5wtr", "S15.Estrella - ID#am02y6ptomn", "S11.HECATE - ID#am02jcwxk17", "S1.Kora Orion - ID#am12aan3c11", "S22.Lucy - ID#am03lrsxhrq", "S41.Mars - ID#am05wfsq7m1", "S20.Mauve - ID#am03cxvggfo", "S12.May Tina - ID#am02j7f9n70", "S39.Meeko - ID#am05upkxhtz", "S5.Renza - ID#am01auzsqhx", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "Rose Teddy", "color": "#FFC000", "owners": ["S1.Becks - ID#am12su20gxn", "S15.Estrella - ID#am02y6ptomn", "S11.HECATE - ID#am02jcwxk17", "S12.May Tina - ID#am02j7f9n70", "S5.Renza - ID#am01auzsqhx", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "Bright Yellow Trumpet Vine", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S15.Estrella - ID#am02y6ptomn", "S41.Mars - ID#am05wfsq7m1"]}, {"name": "Vermillion Trumpet Vine", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S1.Kora Orion - ID#am12aan3c11", "S41.Mars - ID#am05wfsq7m1", "S12.May Tina - ID#am02j7f9n70"]}, {"name": "White Violet Trumpet Vine", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S1.Kora Orion - ID#am12aan3c11", "S41.Mars - ID#am05wfsq7m1", "S12.May Tina - ID#am02j7f9n70", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "Light Purple Tuberose", "color": "#70AD47", "owners": []}, {"name": "Pure White Tuberose", "color": "#70AD47", "owners": []}, {"name": "Soft Yellow Tuberose", "color": "#70AD47", "owners": []}, {"name": "Cherry Siam Tulip", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S15.Estrella - ID#am02y6ptomn", "S41.Mars - ID#am05wfsq7m1"]}, {"name": "Peachy Siam Tulip", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S1.Kora Orion - ID#am12aan3c11", "S41.Mars - ID#am05wfsq7m1", "S12.May Tina - ID#am02j7f9n70"]}, {"name": "Pink Tulip", "color": "#70AD47", "owners": ["S20.Aviana - ID#am03i54vn5g", "S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S15.Bmaze - ID#am02v5j5wtr", "S15.Estrella - ID#am02y6ptomn", "S11.HECATE - ID#am02jcwxk17", "S22.Lucy - ID#am03lrsxhrq", "S20.Mauve - ID#am03cxvggfo", "S12.May Tina - ID#am02j7f9n70", "S39.Meeko - ID#am05upkxhtz", "S5.Renza - ID#am01auzsqhx", "S11.THECheshireCat - ID#am02g0nysiz", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "White Siam Tulip", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S1.Kora Orion - ID#am12aan3c11", "S41.Mars - ID#am05wfsq7m1", "S12.May Tina - ID#am02j7f9n70"]}, {"name": "Yellow Tulip", "color": "#70AD47", "owners": ["S20.Aviana - ID#am03i54vn5g", "S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S15.Bmaze - ID#am02v5j5wtr", "S15.Estrella - ID#am02y6ptomn", "S11.HECATE - ID#am02jcwxk17", "S22.Lucy - ID#am03lrsxhrq", "S20.Mauve - ID#am03cxvggfo", "S12.May Tina - ID#am02j7f9n70", "S39.Meeko - ID#am05upkxhtz", "S5.Renza - ID#am01auzsqhx", "S11.THECheshireCat - ID#am02g0nysiz", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "Soft Hued Verbena", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S1.Kora Orion - ID#am12aan3c11", "S41.Mars - ID#am05wfsq7m1", "S12.May Tina - ID#am02j7f9n70", "S39.Meeko - ID#am05upkxhtz", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "Sweet Orange Verbena", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S41.Mars - ID#am05wfsq7m1", "S12.May Tina - ID#am02j7f9n70", "S39.Meeko - ID#am05upkxhtz"]}, {"name": "Pale Purple African Violet", "color": "#4472C4", "owners": ["S1.Becks - ID#am12su20gxn", "S12.May Tina - ID#am02j7f9n70"]}, {"name": "Rose Red African Violet", "color": "#4472C4", "owners": ["S1.Becks - ID#am12su20gxn", "S1.Kora Orion - ID#am12aan3c11", "S41.Mars - ID#am05wfsq7m1", "S12.May Tina - ID#am02j7f9n70"]}, {"name": "Soft Pink African Violet", "color": "#4472C4", "owners": ["S1.Becks - ID#am12su20gxn", "S15.Estrella - ID#am02y6ptomn", "S20.Mauve - ID#am03cxvggfo", "S12.May Tina - ID#am02j7f9n70"]}, {"name": "Fragrant Scarlet Wintersweet", "color": "#FFC000", "owners": ["S1.Becks - ID#am12su20gxn", "S1.Kora Orion - ID#am12aan3c11", "S41.Mars - ID#am05wfsq7m1", "S12.May Tina - ID#am02j7f9n70", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "Jade Wintersweet", "color": "#FFC000", "owners": ["S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S1.Kora Orion - ID#am12aan3c11", "S41.Mars - ID#am05wfsq7m1", "S12.May Tina - ID#am02j7f9n70", "S5.Renza - ID#am01auzsqhx"]}, {"name": "Rosy Wintersweet", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S15.Bmaze - ID#am02v5j5wtr", "S11.HECATE - ID#am02jcwxk17", "S1.Kora Orion - ID#am12aan3c11", "S41.Mars - ID#am05wfsq7m1", "S12.May Tina - ID#am02j7f9n70", "S11.THECheshireCat - ID#am02g0nysiz", "S6.Valravn - ID#am01ha5xsbq"]}, {"name": "Clear Blue Wisteria", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S1.Kora Orion - ID#am12aan3c11", "S41.Mars - ID#am05wfsq7m1", "S12.May Tina - ID#am02j7f9n70"]}, {"name": "Dusky Pink Wisteria", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S1.Kora Orion - ID#am12aan3c11", "S22.Lucy - ID#am03lrsxhrq", "S41.Mars - ID#am05wfsq7m1", "S12.May Tina - ID#am02j7f9n70"]}, {"name": "Soft Indigo Wisteria", "color": "#7030A0", "owners": ["S1.Becks - ID#am12su20gxn", "S19.Bluefirefox -ID#am03hiuwrar", "S11.HECATE - ID#am02jcwxk17", "S1.Kora Orion - ID#am12aan3c11", "S22.Lucy - ID#am03lrsxhrq", "S12.May Tina - ID#am02j7f9n70", "S6.Valravn - ID#am01ha5xsbq"]}];
+const PLAYERS_BASE = [{"raw": "S1.Becks - ID#am12su20gxn", "server": "S1", "name": "Becks", "id": "am12su20gxn"}, {"raw": "S1.Kora Orion - ID#am12aan3c11", "server": "S1", "name": "Kora Orion", "id": "am12aan3c11"}, {"raw": "S11.HECATE - ID#am02jcwxk17", "server": "S11", "name": "HECATE", "id": "am02jcwxk17"}, {"raw": "S11.THECheshireCat - ID#am02g0nysiz", "server": "S11", "name": "THECheshireCat", "id": "am02g0nysiz"}, {"raw": "S12.May Tina - ID#am02j7f9n70", "server": "S12", "name": "May Tina", "id": "am02j7f9n70"}, {"raw": "S15.Bmaze - ID#am02v5j5wtr", "server": "S15", "name": "Bmaze", "id": "am02v5j5wtr"}, {"raw": "S15.Estrella - ID#am02y6ptomn", "server": "S15", "name": "Estrella", "id": "am02y6ptomn"}, {"raw": "S19.Bluefirefox - ID#am03hiuwrar", "server": "S19", "name": "Bluefirefox", "id": "am03hiuwrar"}, {"raw": "S20.Aviana - ID#am03i54vn5g", "server": "S20", "name": "Aviana", "id": "am03i54vn5g"}, {"raw": "S20.Mauve - ID#am03cxvggfo", "server": "S20", "name": "Mauve", "id": "am03cxvggfo"}, {"raw": "S22.Lucy - ID#am03lrsxhrq", "server": "S22", "name": "Lucy", "id": "am03lrsxhrq"}, {"raw": "S27.Breezy - ID#am049a57chn", "server": "S27", "name": "Breezy", "id": "am049a57chn"}, {"raw": "S39.Meeko - ID#am05upkxhtz", "server": "S39", "name": "Meeko", "id": "am05upkxhtz"}, {"raw": "S4.Anika Jean - ID#am01df1nfl0", "server": "S4", "name": "Anika Jean", "id": "am01df1nfl0"}, {"raw": "S41.Mars - ID#am05wfsq7m1", "server": "S41", "name": "Mars", "id": "am05wfsq7m1"}, {"raw": "S5.Renza - ID#am01auzsqhx", "server": "S5", "name": "Renza", "id": "am01auzsqhx"}, {"raw": "S6.Valravn - ID#am01ha5xsbq", "server": "S6", "name": "Valravn", "id": "am01ha5xsbq"}, {"raw": "S7.Lulu - ID#am01xh4a6sn", "server": "S7", "name": "Lulu", "id": "am01xh4a6sn"}];
+
+// Color system
+const COLOR_MAP = {
+  '#7030a0': { cls: 'c-purple', label: '◉ Purple',      emoji: '🟣' },
+  '#ff0000': { cls: 'c-red',    label: '◉ Red · Rare',  emoji: '🔴' },
+  '#4472c4': { cls: 'c-blue',   label: '◉ Blue',        emoji: '🔵' },
+  '#ffc000': { cls: 'c-yellow', label: '◉ Yellow',      emoji: '🟡' },
+  '#70ad47': { cls: 'c-green',  label: '◉ Green',       emoji: '🟢' },
+};
+function colorInfo(hex) {
+  return COLOR_MAP[hex.toLowerCase()] || { cls: '', label: hex, emoji: '⚪' };
+}
+
+// Stored extra players
+function getStoredPlayers() {
+  try { return JSON.parse(localStorage.getItem('gt_extra_players') || '[]'); } catch { return []; }
+}
+function getAllPlayers() { return [...PLAYERS_BASE, ...getStoredPlayers()]; }
+
+// Flower image storage
+function getFlowerImg(name) {
+  try { return JSON.parse(localStorage.getItem('gt_flower_imgs') || '{}')[name] || null; } catch { return null; }
+}
+
+// ── FILTER BAR ────────────────────────────────────────────────────────
+let currentFilter = 'all';
+let currentSearch = '';
+
+function buildFilterBar() {
+  const counts = {};
+  FLOWER_DATA.forEach(f => {
+    const k = f.color.toLowerCase();
+    counts[k] = (counts[k] || 0) + 1;
+  });
+
+  const filters = [
+    { key: 'all',    label: 'All',    dot: '#c9a227', badge: FLOWER_DATA.length },
+    { key: 'purple', label: 'Purple', dot: '#7030A0', badge: counts['#7030a0'] || 0 },
+    { key: 'blue',   label: 'Blue',   dot: '#4472C4', badge: counts['#4472c4'] || 0 },
+    { key: 'yellow', label: 'Yellow', dot: '#FFC000', badge: counts['#ffc000'] || 0 },
+    { key: 'green',  label: 'Green',  dot: '#70AD47', badge: counts['#70ad47'] || 0 },
+    { key: 'red',    label: 'Rare Red', dot: '#FF0000', badge: counts['#ff0000'] || 0 },
+    { key: 'unowned',label: 'Unowned', dot: 'transparent', badge: FLOWER_DATA.filter(f=>f.owners.length===0).length },
+  ];
+
+  document.getElementById('filterBar').innerHTML = filters.map(f => `
+    <button class="filter-btn${f.key==='all'?' active':''}"
+      onclick="setFilter('${f.key}',this)"
+      style="${f.key!=='all'?`border-color:${f.dot}44;`:''}"
+      data-key="${f.key}">
+      <span class="dot" style="background:${f.dot};${f.key==='unowned'?'border:1.5px dashed rgba(201,162,39,0.5)':''}"></span>
+      ${f.label} <span class="count-badge">${f.badge}</span>
+    </button>`).join('');
+}
+
+function setFilter(filter, btn) {
+  currentFilter = filter;
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderFlowers();
+}
+
+function handleSearch(val) {
+  currentSearch = val.toLowerCase();
+  renderFlowers();
+}
+
+function renderFlowers() {
+  const grid = document.getElementById('flowerGrid');
+  let flowers = FLOWER_DATA;
+  if (currentSearch) flowers = flowers.filter(f => f.name.toLowerCase().includes(currentSearch));
+  const colorMap = { purple:'#7030a0', red:'#ff0000', blue:'#4472c4', yellow:'#ffc000', green:'#70ad47' };
+  if (colorMap[currentFilter]) {
+    flowers = flowers.filter(f => f.color.toLowerCase() === colorMap[currentFilter]);
+  } else if (currentFilter === 'unowned') {
+    flowers = flowers.filter(f => f.owners.length === 0);
+  }
+  if (!flowers.length) {
+    grid.innerHTML = '<div class="empty-state" style="grid-column:1/-1">No flowers found ✦</div>';
+    return;
+  }
+  grid.innerHTML = flowers.map(f => {
+    const ci = colorInfo(f.color);
+    const img = getFlowerImg(f.name);
+    return `<div class="flower-card ${ci.cls}" onclick="openFlowerModal('${escQ(f.name)}')">
+      <div class="flower-card-img">
+        ${img ? `<img src="${img}" alt="${escA(f.name)}" loading="lazy">` : `<span class="no-img">🌸</span>`}
+        <div class="color-badge" style="background:${f.color}"></div>
+      </div>
+      <div class="flower-card-info">
+        <div class="flower-card-name">${f.name}</div>
+        <div class="flower-card-meta">${f.owners.length} owner${f.owners.length!==1?'s':''}</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function escQ(s){return s.replace(/\\/g,'\\\\').replace(/'/g,"\\'")}
+function escA(s){return s.replace(/"/g,'&quot;').replace(/</g,'&lt;')}
+
+// ── FLOWER MODAL ──────────────────────────────────────────────────────
+function openFlowerModal(name) {
+  const f = FLOWER_DATA.find(x => x.name === name);
+  if (!f) return;
+  const ci = colorInfo(f.color);
+  const img = getFlowerImg(f.name);
+  const mi = document.getElementById('modalImg');
+  mi.className = 'modal-flower-img ' + ci.cls;
+  mi.innerHTML = img ? `<img src="${img}" alt="${escA(f.name)}">` : `<span class="big-emoji">🌸</span>`;
+  document.getElementById('modalName').textContent = f.name;
+  document.getElementById('modalName').className = 'modal-flower-name ' + ci.cls;
+  document.getElementById('modalColorDot').style.background = f.color;
+  document.getElementById('modalColorLabel').textContent = ci.label;
+  document.getElementById('modalOwnerCount').textContent = f.owners.length;
+  const ol = document.getElementById('modalOwners');
+  ol.innerHTML = f.owners.length ? f.owners.map(o => {
+    const p = parseOwner(o);
+    return `<div class="owner-pill" onclick="openPlayerByRaw('${escQ(o)}')">
+      <span class="owner-server">${p.server}</span>
+      <span class="owner-name">${escA(p.name)}</span>
+      <span class="owner-id">${p.id}</span>
+    </div>`;
+  }).join('') : '<div class="no-owners">No owners reported yet</div>';
+  document.getElementById('flowerModal').classList.add('open');
+}
+
+function parseOwner(raw) {
+  const m = raw.match(/^(S\d+)\.\s*(.+?)\s*-\s*ID#(\S+)/);
+  return m ? { server: m[1], name: m[2].trim(), id: m[3] } : { server: '?', name: raw, id: '' };
+}
+
+function closeFlowerModal(e) { if (e.target===document.getElementById('flowerModal')) closeFlowerModalDirect(); }
+function closeFlowerModalDirect() { document.getElementById('flowerModal').classList.remove('open'); }
+
+// ── PLAYERS PAGE ──────────────────────────────────────────────────────
+const AVATAR_GRADIENTS = [
+  '135deg,#4a6741,#8b6340','135deg,#7030A0,#4a1a80','135deg,#d4748a,#8b3050',
+  '135deg,#c9a227,#8a6010','135deg,#4472C4,#1a3080','135deg,#70AD47,#2a5a1a',
+  '135deg,#3a7a6a,#1a4a3a','135deg,#8b4040,#5a1a1a',
+];
+
+function renderPlayers() {
+  const players = getAllPlayers();
+  document.getElementById('playersGrid').innerHTML = players.map((p, i) => {
+    const flowers = FLOWER_DATA.filter(f =>
+      f.owners.some(o => o.replace(/\s/g,'').toLowerCase().includes(p.id.toLowerCase()))
+    );
+    return `<div class="player-card" onclick="openPlayerModal('${p.id}')">
+      <div class="player-avatar" style="background:linear-gradient(${AVATAR_GRADIENTS[i%AVATAR_GRADIENTS.length]})">${p.name.slice(0,2).toUpperCase()}</div>
+      <div class="player-name">${escA(p.name)}</div>
+      <div class="player-server">${p.server}</div>
+      <div class="player-count">${flowers.length} flowers</div>
+    </div>`;
+  }).join('');
+}
+
+function openPlayerByRaw(raw) {
+  closeFlowerModalDirect();
+  const p = parseOwner(raw);
+  openPlayerModal(p.id);
+}
+
+function openPlayerModal(gameId) {
+  const players = getAllPlayers();
+  const idx = players.findIndex(x => x.id.toLowerCase() === gameId.toLowerCase());
+  if (idx < 0) return;
+  const p = players[idx];
+  const flowers = FLOWER_DATA.filter(f =>
+    f.owners.some(o => o.replace(/\s/g,'').toLowerCase().includes(p.id.toLowerCase()))
+  );
+  const g = AVATAR_GRADIENTS[idx % AVATAR_GRADIENTS.length];
+  document.getElementById('playerModalHeader').innerHTML = `
+    <div class="player-modal-avatar" style="background:linear-gradient(${g})">${p.name.slice(0,2).toUpperCase()}</div>
+    <div class="player-modal-info">
+      <h3>${escA(p.name)}</h3>
+      <div class="pmeta">${p.server} · ID: ${p.id}</div>
+      <div class="pmeta" style="margin-top:4px">${flowers.length} flowers reported</div>
+    </div>`;
+  const grid = document.getElementById('playerFlowersGrid');
+  grid.innerHTML = flowers.length ? flowers.map(f => {
+    const ci = colorInfo(f.color);
+    const img = getFlowerImg(f.name);
+    return `<div class="pf-card ${ci.cls}" onclick="closePlayerModalDirect();openFlowerModal('${escQ(f.name)}')">
+      <div class="pf-img">${img?`<img src="${img}" alt="${escA(f.name)}" loading="lazy">`:'<span>🌸</span>'}</div>
+      <div class="pf-name">${f.name}</div>
+    </div>`;
+  }).join('') : '<div class="empty-state" style="grid-column:1/-1;color:var(--muted)">No flowers reported yet</div>';
+  document.getElementById('playerModal').classList.add('open');
+}
+
+function closePlayerModal(e) { if (e.target===document.getElementById('playerModal')) closePlayerModalDirect(); }
+function closePlayerModalDirect() { document.getElementById('playerModal').classList.remove('open'); }
+
+function toggleJoinForm(open) {
+  document.getElementById('joinForm').classList.toggle('open', open);
+  document.getElementById('joinToggle').style.display = open ? 'none' : '';
+}
+function submitJoin() {
+  const name = document.getElementById('joinName').value.trim();
+  const server = document.getElementById('joinServer').value.trim();
+  const id = document.getElementById('joinId').value.trim();
+  if (!name||!server||!id) { showToast('Please fill in all fields'); return; }
+  if (getAllPlayers().some(p => p.id.toLowerCase()===id.toLowerCase())) { showToast('Player with this ID already exists!'); return; }
+  const extras = getStoredPlayers();
+  extras.push({ raw:`${server}.${name} - ID#${id}`, server, name, id });
+  localStorage.setItem('gt_extra_players', JSON.stringify(extras));
+  document.getElementById('joinName').value='';
+  document.getElementById('joinServer').value='';
+  document.getElementById('joinId').value='';
+  toggleJoinForm(false);
+  renderPlayers();
+  showToast(`✓ ${name} added!`);
+}
+
+// ── ADMIN ─────────────────────────────────────────────────────────────
+function saveAdminKey(type) {
+  if (type==='removebg') {
+    const val = document.getElementById('adminRemovebg').value.trim();
+    if (!val) { setAdminStatus('removebg','Enter a key','err'); return; }
+    localStorage.setItem('removebg_api_key', val);
+    setAdminStatus('removebg','✓ Key saved & synced to Cropper','ok');
+  }
+  if (type==='password') {
+    const val = document.getElementById('adminPassword').value.trim();
+    if (!val) { setAdminStatus('password','Enter a password','err'); return; }
+    localStorage.setItem('gt_admin_pass', val);
+    setAdminStatus('password','✓ Password saved','ok');
+  }
+}
+function setAdminStatus(id, msg, type) {
+  const el = document.getElementById('status-'+id);
+  if (el) { el.textContent=msg; el.className='admin-status '+type; }
+}
+function adminAddPlayer() {
+  const name=document.getElementById('adminPlayerName').value.trim();
+  const server=document.getElementById('adminPlayerServer').value.trim();
+  const id=document.getElementById('adminPlayerId').value.trim();
+  if (!name||!server||!id){setAdminStatus('addplayer','All fields required','err');return;}
+  if (getAllPlayers().some(p=>p.id.toLowerCase()===id.toLowerCase())){setAdminStatus('addplayer','ID already exists','err');return;}
+  const extras=getStoredPlayers();
+  extras.push({raw:`${server}.${name} - ID#${id}`,server,name,id});
+  localStorage.setItem('gt_extra_players',JSON.stringify(extras));
+  setAdminStatus('addplayer',`✓ ${name} added`,'ok');
+  document.getElementById('adminPlayerName').value='';
+  document.getElementById('adminPlayerServer').value='';
+  document.getElementById('adminPlayerId').value='';
+  renderPlayers();
+}
+function renderAdminStats() {
+  const counts={};
+  FLOWER_DATA.forEach(f=>{const k=f.color.toLowerCase();counts[k]=(counts[k]||0)+1;});
+  document.getElementById('adminStats').innerHTML = [
+    `TOTAL FLOWERS: ${FLOWER_DATA.length}`,
+    `PURPLE FLOWERS: ${counts['#7030a0']||0}`,
+    `BLUE FLOWERS: ${counts['#4472c4']||0}`,
+    `YELLOW FLOWERS: ${counts['#ffc000']||0}`,
+    `GREEN FLOWERS: ${counts['#70ad47']||0}`,
+    `RARE RED FLOWERS: ${counts['#ff0000']||0}`,
+    `UNOWNED FLOWERS: ${FLOWER_DATA.filter(f=>f.owners.length===0).length}`,
+    `REGISTERED PLAYERS: ${getAllPlayers().length}`,
+  ].map(s=>`<div>✦ ${s}</div>`).join('');
+}
+function initAdmin() {
+  const rk=localStorage.getItem('removebg_api_key');
+  if (rk) document.getElementById('adminRemovebg').value=rk;
+  renderAdminStats();
+}
+
+// ── CROPPER ───────────────────────────────────────────────────────────
+function loadExtractor() {
+  const c=document.getElementById('extractorContainer');
+  if (c.dataset.loaded) return;
+  c.dataset.loaded='1';
+  c.innerHTML=`<iframe src="garden-tale-extractor.html" style="width:100%;border:none;min-height:900px;display:block" allow="clipboard-write"></iframe>`;
+  setTimeout(()=>{
+    const fr=c.querySelector('iframe');
+    try{ if(!fr.contentDocument?.body) showExtractorNote(); }catch(e){ showExtractorNote(); }
+  },1800);
+}
+function showExtractorNote() {
+  document.getElementById('extractorContainer').innerHTML=`
+    <div style="text-align:center;padding:60px 20px;color:rgba(253,246,233,0.45)">
+      <div style="font-size:48px;margin-bottom:16px">✂</div>
+      <div style="font-family:'Cinzel Decorative',cursive;font-size:15px;color:var(--gold);margin-bottom:12px">Flower Cropper</div>
+      <div style="font-size:13px;font-style:italic;max-width:380px;margin:0 auto;line-height:1.8">
+        Place <strong>garden-tale-extractor.html</strong> in the same folder as this portal file, then reopen to use the cropper here.
+      </div>
+    </div>`;
+}
+
+// ── NAV ───────────────────────────────────────────────────────────────
+function showPage(id) {
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(t=>t.classList.remove('active'));
+  document.getElementById('page-'+id).classList.add('active');
+  const tabIdx={flowers:0,players:1,cropper:2,admin:3};
+  document.querySelectorAll('.nav-tab')[tabIdx[id]]?.classList.add('active');
+  if(id==='players') renderPlayers();
+  if(id==='admin') initAdmin();
+  if(id==='cropper') loadExtractor();
+  document.getElementById('globalSearch').placeholder = id==='flowers'?'Search flowers...':'Search...';
+}
+
+function showToast(msg) {
+  const t=document.getElementById('toast');
+  t.textContent=msg;t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),2800);
+}
+
+// INIT
+buildFilterBar();
+renderFlowers();
+</script>
+</body>
+</html>
