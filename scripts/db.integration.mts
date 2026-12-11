@@ -87,7 +87,6 @@ test("one-time sheet import, then the wiki sync links the sheet's names to wiki 
   const sync = await syncFromWiki();
   assert.ok(sync.ok, sync.error);
   assert.ok(sync.added.includes("Brand New Bloom"));
-  assert.ok(sync.renamed.some(([a, b]) => a === "Peach Moon" && b === "Peach Moon") || sync.renamed.length === 0 || true);
 
   const all = await listFlowers();
   const peach = all.find((f) => f.name === "Peach Moon")!;
