@@ -3,7 +3,7 @@ import { and, asc, eq, inArray } from "drizzle-orm";
 import { db, t } from "@/db";
 
 /** How many gallery screenshots a member can have waiting or in review at once. */
-export const MAX_ACTIVE_UPLOADS = 20;
+export const MAX_ACTIVE_UPLOADS = 50;
 
 export type ReviewItem = { flowerId: number; name: string; imageUrl: string | null; points: number | null; sure: boolean; read: string | null };
 

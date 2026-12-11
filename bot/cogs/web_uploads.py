@@ -1,6 +1,6 @@
 # cogs/web_uploads.py
 """
-Reads gallery screenshots that members upload on the website's Me page (up to 20 at a time).
+Reads gallery screenshots that members upload on the website's Me page (up to 50 at a time).
 
 Every 15 seconds the bot asks the website for waiting screenshots, reads each one with the same free local
 OCR and matching as /flower_update_myflowers (utils/flower_vision.py + cogs/flower_collection.py), and sends

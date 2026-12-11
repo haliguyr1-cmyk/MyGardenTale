@@ -245,7 +245,7 @@ class Site(commands.Cog):
         e = discord.Embed(title="🌸 My Garden Tale bot", description=f"Website: {site_link()}", color=0xC9A227)
         e.add_field(name="Flowers", value=(
             "`/flower_search` who owns a flower · `/flower_request` ask for one · `/requests` open requests · "
-            "`/request_done` close yours\n`/link` your in-game name · `/myflowers` · `/flower_update_myflowers` scan your gallery (or upload up to 20 screenshots on the website's Me page) · `/unlink`"
+            "`/request_done` close yours\n`/link` your in-game name · `/myflowers` · `/flower_update_myflowers` scan your gallery (or upload up to 50 screenshots on the website's Me page) · `/unlink`"
         ), inline=False)
         e.add_field(name="Guild", value=(
             "`/codes` active gift codes · `/code` post one from a screenshot · `/site`"
