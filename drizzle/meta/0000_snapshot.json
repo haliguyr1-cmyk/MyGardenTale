@@ -1,5 +1,5 @@
 {
-  "id": "8722b743-a602-4004-8b7b-830e3cb5557e",
+  "id": "659fb39e-394b-495f-8fa1-f2b702fd15ee",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -19,6 +19,19 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'gift'"
+        },
+        "window": {
+          "name": "window",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "rewards": {
           "name": "rewards",

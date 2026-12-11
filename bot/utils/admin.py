@@ -1,0 +1,62 @@
+"""
+Who counts as a bot/website admin: members with one of ADMIN_ROLE_NAMES (default "President" and
+"Vice President"), the server owner, and anyone listed in ADMIN_DISCORD_IDS. One place for every cog.
+"""
+import discord
+from discord import app_commands
+from discord.ext import commands
+
+from config import Config
+
+
+def is_admin(user: discord.abc.User) -> bool:
+    if str(user.id) in Config.ADMIN_DISCORD_IDS:
+        return True
+    if not isinstance(user, discord.Member):
+        return False
+    if user.guild.owner_id == user.id:
+        return True
+    wanted = {n.casefold() for n in Config.ADMIN_ROLE_NAMES}
+    return any(r.name.casefold() in wanted for r in user.roles)
+
+
+ADMIN_DENIED = "❌ Only the " + " / ".join(Config.ADMIN_ROLE_NAMES) + " can do that."
+
+
+class NotAdmin(app_commands.CheckFailure):
+    pass
+
+
+def admin_only():
+    """Slash-command check: President / Vice President (see is_admin)."""
+    async def predicate(interaction: discord.Interaction) -> bool:
+        if is_admin(interaction.user):
+            return True
+        raise NotAdmin(ADMIN_DENIED)
+    return app_commands.check(predicate)
+
+
+def admin_only_prefix():
+    """Check for prefix and hybrid commands."""
+    async def predicate(ctx: commands.Context) -> bool:
+        if is_admin(ctx.author):
+            return True
+        raise commands.CheckFailure(ADMIN_DENIED)
+    return commands.check(predicate)
+
+
+def admin_roles_report(guild: discord.Guild) -> dict:
+    """What the website needs to know: the admin roles' ids, who holds them, and every member's id."""
+    wanted = {n.casefold(): n for n in Config.ADMIN_ROLE_NAMES}
+    roles = [r for r in guild.roles if r.name.casefold() in wanted]
+    found = {r.name.casefold() for r in roles}
+    users = {str(m.id) for r in roles for m in r.members}
+    if guild.owner_id:
+        users.add(str(guild.owner_id))
+    return {
+        "roleIds": [str(r.id) for r in roles],
+        "userIds": sorted(users),
+        "roleNames": list(Config.ADMIN_ROLE_NAMES),
+        "missing": [n for k, n in wanted.items() if k not in found],
+        "memberIds": [str(m.id) for m in guild.members if not m.bot],
+    }

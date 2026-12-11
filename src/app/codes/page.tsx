@@ -27,7 +27,8 @@ export default async function CodesPage() {
                 <form action={removeCode} className="ml-auto"><input type="hidden" name="id" value={c.id} /><button className="btn-danger">Remove</button></form>
               )}
             </div>
-            {c.rewards && <p className="text-sm">🎁 {c.rewards}</p>}
+            <p className="text-xs text-muted">{c.kind === "cdkey" ? `🔑 Limited CDKEY${c.window ? ` · ${c.window}` : ""}` : "🎁 Gift code"}</p>
+            {c.rewards && <p className="text-sm">{c.rewards}</p>}
             <p className="text-xs text-muted">{c.expiresAt ? <>Expires in <Countdown to={c.expiresAt.toISOString()} /></> : "No expiry given"}{c.postedBy ? ` · posted by ${c.postedBy}` : ""}</p>
           </li>
         ))}

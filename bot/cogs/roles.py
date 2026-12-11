@@ -6,6 +6,8 @@ Handles the "Get in the Van" notification role and "Fairy Godmother" approval ro
 import discord
 from discord.ext import commands
 
+from utils.admin import is_admin
+
 GET_IN_THE_VAN_ROLE_ID = 1515189844614316162
 FAIRY_GODMOTHER_ROLE_ID = 1513197584255025212
 
@@ -22,7 +24,7 @@ class GardenTalesRoles(commands.Cog, name="Garden Tales Roles"):
     # --------------------------------------------------
     # !getinthevan - self-assign notification role
     # --------------------------------------------------
-    @commands.command(name="getinthevan", aliases=["van"])
+    @commands.hybrid_command(name="getinthevan", aliases=["van"], description="Get in the van 🚐")
     @commands.guild_only()
     async def get_in_the_van(self, ctx: commands.Context):
         """Toggle the 'Get in the Van' fairy-running notification role."""
@@ -53,7 +55,7 @@ class GardenTalesRoles(commands.Cog, name="Garden Tales Roles"):
     # --------------------------------------------------
     # !fairygodmother @user - request the FG role for someone
     # --------------------------------------------------
-    @commands.command(name="fairygodmother", aliases=["fgm", "godmother"])
+    @commands.hybrid_command(name="fairygodmother", aliases=["fgm", "godmother"], description="Ask for the Fairy Godmother role (or nominate someone)")
     @commands.guild_only()
     async def request_fairy_godmother(self, ctx: commands.Context, member: discord.Member = None):
         """Request the Fairy Godmother role for yourself or another member.
@@ -104,8 +106,7 @@ class GardenTalesRoles(commands.Cog, name="Garden Tales Roles"):
                 return False
 
             is_fairy_godmother = fg_role in reactor.roles
-            is_admin = reactor.guild_permissions.administrator
-            return is_fairy_godmother or is_admin
+            return is_fairy_godmother or is_admin(reactor)
 
         try:
             reaction, approver = await self.bot.wait_for(

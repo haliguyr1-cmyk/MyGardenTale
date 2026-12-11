@@ -165,11 +165,15 @@ export async function POST(req: NextRequest, ctx: RouteContext<"/api/bot/[action
     }
 
     case "code-add": {
-      if (!isAdmin && body.trusted !== true) return err("admins only", 403);
+      // Anyone may post a code from a screenshot in Discord (the bot asks them to confirm first).
       const code = String(body.code ?? "").trim();
       if (!code) return err("code missing");
       const exp = body.expiresAt ? new Date(String(body.expiresAt)) : null;
-      const row = { code, rewards: body.rewards ? String(body.rewards) : null, expiresAt: exp && !isNaN(+exp) ? exp : null, postedBy: body.postedBy ? String(body.postedBy) : null };
+      const row = {
+        code, rewards: body.rewards ? String(body.rewards) : null, expiresAt: exp && !isNaN(+exp) ? exp : null,
+        postedBy: body.postedBy ? String(body.postedBy) : null, kind: body.kind === "cdkey" ? "cdkey" : "gift",
+        window: body.window ? String(body.window) : null,
+      };
       await db.insert(t.codes).values(row).onConflictDoUpdate({ target: t.codes.code, set: row });
       return done();
     }

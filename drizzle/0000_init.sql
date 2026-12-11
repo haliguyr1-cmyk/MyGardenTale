@@ -1,6 +1,8 @@
 CREATE TABLE "codes" (
 	"id" serial PRIMARY KEY NOT NULL,
 	"code" text NOT NULL,
+	"kind" text DEFAULT 'gift' NOT NULL,
+	"window" text,
 	"rewards" text,
 	"expires_at" timestamp with time zone,
 	"posted_by" text,

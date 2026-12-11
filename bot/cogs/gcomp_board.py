@@ -65,6 +65,9 @@ import discord
 from discord import app_commands
 from discord.ext import commands, tasks
 
+from utils.admin import admin_only
+from utils.site_api import SiteError, api
+
 logger = logging.getLogger("gardentales")
 
 SETTINGS_PATH = "data/gcomp_settings.json"
@@ -540,7 +543,7 @@ class GCompBoard(commands.Cog):
         name="webhook",
         description="Set the Google Apps Script webhook URL to read the board from",
     )
-    @app_commands.checks.has_permissions(manage_guild=True)
+    @admin_only()
     async def set_webhook(self, interaction: discord.Interaction, url: str):
         url = url.strip()
         if not url.startswith("http"):
@@ -552,6 +555,11 @@ class GCompBoard(commands.Cog):
         settings = self._get_settings(interaction.guild_id)
         settings["webhook_url"] = url
         self._save()
+        # The website's G-Comp page reads the same board.
+        try:
+            await api.post("gcomp-webhook", {"url": url})
+        except SiteError as e:
+            logger.warning(f"gcomp_board: couldn't send the webhook to the website: {e}")
 
         warning = ""
         if not url.endswith("/exec"):
@@ -567,7 +575,7 @@ class GCompBoard(commands.Cog):
     @gcomp.command(
         name="channel", description="Set which channel the quest board gets posted in"
     )
-    @app_commands.checks.has_permissions(manage_guild=True)
+    @admin_only()
     async def set_channel(
         self, interaction: discord.Interaction, channel: discord.TextChannel
     ):
@@ -598,7 +606,7 @@ class GCompBoard(commands.Cog):
     @gcomp.command(
         name="status", description="Show the current config and test the webhook"
     )
-    @app_commands.checks.has_permissions(manage_guild=True)
+    @admin_only()
     async def status(self, interaction: discord.Interaction):
         await interaction.response.defer(ephemeral=True, thinking=True)
         settings = self._get_settings(interaction.guild_id)
@@ -641,7 +649,7 @@ class GCompBoard(commands.Cog):
         name="autorefresh",
         description="Auto-refresh the board every N minutes (0 to disable)",
     )
-    @app_commands.checks.has_permissions(manage_guild=True)
+    @admin_only()
     async def set_autorefresh(self, interaction: discord.Interaction, minutes: int):
         if minutes < 0:
             await interaction.response.send_message(
@@ -662,7 +670,7 @@ class GCompBoard(commands.Cog):
         name="layout",
         description="Change the column count / row cap (rows: 0 = auto-fit, default)",
     )
-    @app_commands.checks.has_permissions(manage_guild=True)
+    @admin_only()
     async def set_layout(
         self, interaction: discord.Interaction, columns: int, rows_per_message: int
     ):
@@ -739,6 +747,21 @@ class GCompBoard(commands.Cog):
     @autorefresh_loop.before_loop
     async def before_autorefresh_loop(self):
         await self.bot.wait_until_ready()
+
+    @commands.Cog.listener()
+    async def on_ready(self):
+        """Hand an already-configured webhook to the website once, so its G-Comp page works too."""
+        if getattr(self, "_sent_to_site", False):
+            return
+        self._sent_to_site = True
+        for settings in self._settings.values():
+            url = settings.get("webhook_url")
+            if url:
+                try:
+                    await api.post("gcomp-webhook", {"url": url})
+                except SiteError as e:
+                    logger.warning(f"gcomp_board: couldn't send the webhook to the website: {e}")
+                break
 
 
 async def setup(bot: commands.Bot):

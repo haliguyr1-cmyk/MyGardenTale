@@ -88,6 +88,8 @@ export const requests = pgTable("requests", {
 export const codes = pgTable("codes", {
   id: serial("id").primaryKey(),
   code: text("code").notNull().unique(),
+  kind: text("kind").notNull().default("gift"), // gift | cdkey
+  window: text("window"), // cdkey time window, e.g. "22:00–22:30 EST"
   rewards: text("rewards"),
   expiresAt: timestamp("expires_at", { withTimezone: true }),
   postedBy: text("posted_by"),
