@@ -1,12 +1,8 @@
 """
-My Garden Tales Bot - Main Entry Point
+My Garden Tale bot - started by bot.py (or start-bot.bat, which also keeps it up to date).
 
-A standalone Discord bot for the "My Garden Tale" game community:
-  - Flower search / request lookup (Google Sheet backed)
-  - Blue Leaf Sago Palm growing mini-game
-  - Garden Tales promo/gift code scanner
-  - MGT Queens website integration (Firebase)
-  - "Get in the Van" / "Fairy Godmother" role commands
+Flowers, owners, players, requests and codes live on the website (SITE_URL); the bot talks to it with
+BOT_API_KEY. The banner contest and plant game keep their own small local database (data/).
 """
 
 import asyncio
@@ -17,10 +13,13 @@ import io
 from datetime import datetime, timezone
 
 import discord
+from discord import app_commands
 from discord.ext import commands
 
 from config import Config
 from database.connection import Database
+from utils.admin import ADMIN_DENIED
+from utils.site_api import SiteError, api
 
 # --------------------------------------------------
 # Logging (UTF-8 safe for Windows)
@@ -88,28 +87,41 @@ class GardenTalesBot(commands.Bot):
         logger.info("📦 Loading cogs...")
         await self.load_cogs()
 
-        # Slash commands
+        self.tree.on_error = self.on_app_command_error
+
+        # Slash commands: straight into the guild's server when DISCORD_GUILD_ID is set (instant),
+        # otherwise globally (Discord can take up to an hour to show new ones).
         logger.info("⚡ Syncing slash commands...")
         try:
-            synced = await self.tree.sync()
+            if Config.GUILD_ID:
+                guild = discord.Object(id=Config.GUILD_ID)
+                self.tree.copy_global_to(guild=guild)
+                self.tree.clear_commands(guild=None)
+                await self.tree.sync()  # removes old global copies so commands don't show twice
+                synced = await self.tree.sync(guild=guild)
+            else:
+                synced = await self.tree.sync()
             logger.info(f"   ✅ Synced {len(synced)} command(s)")
         except Exception as e:
             logger.error(f"   ❌ Slash sync failed: {e}")
+        if not Config.SITE_URL or not Config.BOT_API_KEY:
+            logger.warning("   ⚠️ SITE_URL / BOT_API_KEY not set in bot/.env: flower commands won't work until they are.")
 
         logger.info("🚀 STARTUP COMPLETE")
         logger.info("=" * 60)
 
     async def load_cogs(self):
         cogs = [
+            "cogs.site",
             "cogs.roles",
             "cogs.flower_search",
             "cogs.flower_collection",
             "cogs.plant_game",
             "cogs.garden_oracle",
             "cogs.garden_tales",
-            "cogs.garden_tales_mgt",
             "cogs.banner_contest",
             "cogs.gcomp_board",
+            "cogs.gcomp_scan",
         ]
 
         loaded, failed = 0, 0
@@ -138,18 +150,41 @@ class GardenTalesBot(commands.Bot):
         await self.change_presence(
             activity=discord.Activity(
                 type=discord.ActivityType.watching,
-                name="the garden grow 🌸 | /flower_search",
+                name="the garden grow 🌸 | /help",
             )
         )
 
     async def on_message(self, message: discord.Message):
         await self.process_commands(message)
 
+    async def on_app_command_error(self, interaction: discord.Interaction, error: app_commands.AppCommandError):
+        """One place for slash-command errors: admin checks, missing permissions, website trouble."""
+        original = getattr(error, "original", error)
+        if isinstance(error, app_commands.CheckFailure):
+            msg = str(error) or ADMIN_DENIED
+        elif isinstance(original, SiteError):
+            msg = f"❌ {original}"
+        else:
+            logger.error(f"Slash command error in /{interaction.command.name if interaction.command else '?'}", exc_info=error)
+            msg = "⚠️ Something went wrong. Try again, and tell a President/VP if it keeps happening."
+        try:
+            if interaction.response.is_done():
+                await interaction.followup.send(msg, ephemeral=True)
+            else:
+                await interaction.response.send_message(msg, ephemeral=True)
+        except Exception:
+            pass
+
     async def on_command_error(self, ctx, error):
         if isinstance(error, commands.CommandNotFound):
             return
-        if isinstance(error, commands.MissingPermissions):
-            await ctx.send("❌ You don't have permission for that.")
+        if getattr(ctx.command, "on_error", None) or (ctx.cog and ctx.cog.has_error_handler()):
+            return  # the command or its cog answers its own errors
+        if isinstance(error, (commands.MissingPermissions, commands.CheckFailure)):
+            await ctx.send(str(error) if str(error).startswith("❌") else ADMIN_DENIED)
+            return
+        if isinstance(getattr(error, "original", None), SiteError):
+            await ctx.send(f"❌ {error.original}")
             return
         if isinstance(error, commands.MissingRequiredArgument):
             await ctx.send(f"❌ Missing argument: `{error.param.name}`")
@@ -162,6 +197,7 @@ class GardenTalesBot(commands.Bot):
         logger.info("Shutting down Garden Tales bot...")
         if self.db:
             await self.db.disconnect()
+        await api.close()
         await super().close()
 
 

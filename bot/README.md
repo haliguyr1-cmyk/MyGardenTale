@@ -1,68 +1,35 @@
-# My Garden Tales Bot
+# My Garden Tale bot
 
-A standalone Discord bot for the *My Garden Tale* game community, split out
-of the larger Curby bot. Includes:
+Started by `start-bot.bat` (one folder up), which updates it from GitHub, installs packages and restarts it if it stops.
+Setup is in the main README. Settings go in `bot\.env` (copy `.env.example`); don't edit tracked files on the bot's PC,
+because updates overwrite them.
 
-- 🌸 `/flower_search` — look up a flower's point tier and current owners
-- 🙋 `/flower_request` — publicly request a flower (quantity + fields/stalls/either)
-- 🌱 Blue Leaf Sago Palm growing mini-game (`!setplantchannel`)
-- 🎁 Garden Tales promo/gift code screenshot scanner (`!code`)
-- 🌐 MGT Queens website integration via Firebase (`!MGT`, `!mgtcode`, ...)
-- 🚐 "Get in the Van" / ✨ "Fairy Godmother" role commands
+```
+bot/
+  bot.py              start here
+  main.py             loads the cogs, syncs slash commands, shared error messages
+  config.py           reads bot/.env
+  cogs/
+    site.py           /site /help /link /unlink /myflowers, /flower_import /flower_export /flower_wiki_sync,
+                      tells the website who the Presidents / Vice Presidents are
+    flower_search.py  /flower_search /flower_request /requests /request_done
+    flower_collection.py  /flower_update_myflowers (gallery screenshots → local OCR → website)
+    garden_tales.py   /code /codes /removecode /setcodechannel (Gemini reads code screenshots; codes live on the website)
+    gcomp_scan.py     /gcomp_scan: G-Comp board from Quest-tab screenshots → website; /gcomp_learn_wiki
+    gcomp_board.py    /gcomp … quest board from the Apps Script sheet (older way; also hands its webhook to the website)
+    banner_contest.py !bannercontest … !bannersubmit (local database)
+    plant_game.py     plant game (local)        garden_oracle.py  /oracle        roles.py  /getinthevan /fairygodmother
+  utils/
+    site_api.py       the website's /api/bot endpoints + the cached flower name list
+    admin.py          who is an admin (ADMIN_ROLE_NAMES, default President and Vice President)
+    names.py          flower name matching (same rules as the website)
+    flower_vision.py  free local screenshot reader for the gallery (RapidOCR, from requirements-screens.txt)
+    gcomp_vision.py   reads Quest-tab screenshots: slots, points, gold, ongoing, cooldowns, card pictures
+    art_match.py      recognises flower pictures it has been taught (data/art_refs.*)
+  database/           small local SQLite for the banner contest and plant game
+  tests/              checks you can run on any computer (see below)
+```
 
-## Setup
-
-1. **Install dependencies**
-   ```
-   pip install -r requirements.txt
-   ```
-
-2. **Copy your `.env`**
-   ```
-   cp .env.example .env
-   ```
-   Fill in `DISCORD_BOT_TOKEN` at minimum. `GOOGLE_SHEET_URL` and
-   `GOOGLE_API_KEY` are optional depending on which features you use.
-
-3. **⚠️ Bring over two utility files**
-   Your uploads didn't include `utils/flower_sheet_parser.py` or
-   `utils/google_drive_client.py` (they're imported by `flower_search.py`
-   but weren't in the files you gave me). Placeholder versions are included
-   here that raise a clear error — copy your originals from the Curby bot
-   project into `utils/` to restore flower-sheet syncing.
-
-   If you don't use the Google Sheet auto-sync at all, you can ignore this —
-   `/sync_flowers_file` (manual .xlsx upload) still works without them, since
-   the failure only happens if `GOOGLE_SHEET_URL` is set and a sync is
-   attempted.
-
-4. **Plant game images**
-   Put your Blue Leaf Sago Palm stage images (`1.jpg` ... `10.jpg`) in:
-   ```
-   assets/plant/Blue Leaf Sago Palm/
-   ```
-
-5. **Firebase (optional, for MGT Queens website integration)**
-   Place `firebase_credentials.json` in the bot's root folder and set
-   `WEBSITE_URL` in `cogs/garden_tales_mgt.py`.
-
-6. **Run**
-   ```
-   python main.py
-   ```
-
-## What changed from the original Curby cogs
-
-- `/search_flower` renamed to **`/flower_search`**.
-- New **`/flower_request`** slash command: pick a flower (autocomplete),
-  a quantity (1–1000), and a delivery preference (Fields / Stalls / Either).
-  Requests are stored in a new `garden_flower_requests` table and posted
-  as a public embed so other players can see and fulfill them.
-- Flower sheet sync now defaults to **once every 24 hours**
-  (`FLOWER_SYNC_INTERVAL_MINUTES=1440`), instead of every 30 minutes.
-  You can still force an instant re-sync with `/sync_flowers`.
-- Fixed a bug in `plant_game.py` where the end-of-game embed referenced an
-  undefined `top3` variable (now correctly uses the sorted waterers list).
-- Database layer trimmed down to a minimal generic SQLite wrapper — this bot
-  doesn't need the full Curby `servers`/`server_modules`/etc. schema, since
-  each cog manages its own tables.
+Checks: `python tests/load_cogs.py .` loads every cog without connecting to Discord; `python tests/test_vision.py` checks the gallery reader's card states and the G-Comp reading rules.
+`python tests/e2e_site.py .` drives a running website (local or test) through the same calls the commands make;
+it needs `pip install openpyxl` and writes test data, so never point it at the real site.

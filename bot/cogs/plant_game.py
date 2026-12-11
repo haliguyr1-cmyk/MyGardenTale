@@ -10,6 +10,8 @@ A channel-based game where members race to water a plant through 10 growth stage
 
 import discord
 from discord.ext import commands, tasks
+
+from utils.admin import admin_only_prefix
 import asyncio
 import random
 import logging
@@ -101,8 +103,8 @@ class PlantGame(commands.Cog):
 
     # ── Setup command ──────────────────────────────────────────────────────────
 
-    @commands.command(name="setplantchannel")
-    @commands.has_permissions(administrator=True)
+    @commands.hybrid_command(name="setplantchannel", description="(President/VP) Start the plant game in a channel")
+    @admin_only_prefix()
     async def set_plant_channel(self, ctx: commands.Context, channel: discord.TextChannel = None):
         """Set the channel for the plant game and start it.
         Usage: !setplantchannel #channel

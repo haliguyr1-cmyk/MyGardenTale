@@ -1,0 +1,150 @@
+import { sql } from "drizzle-orm";
+import {
+  boolean, index, integer, jsonb, pgTable, primaryKey, serial, text, timestamp, uniqueIndex,
+} from "drizzle-orm/pg-core";
+
+/**
+ * Every flower in the game. Name, picture and game facts come from the My Garden Tale wiki
+ * (mygardentale.wiki.gg); points and "trackable" are the guild's own data (from the old sheet).
+ */
+export const flowers = pgTable("flowers", {
+  id: serial("id").primaryKey(),
+  slug: text("slug").notNull().unique(),
+  name: text("name").notNull(),
+  /** Wiki page title, e.g. "Amethyst Abutilon". Null for flowers the wiki doesn't have (yet). */
+  wikiTitle: text("wiki_title").unique(),
+  imageUrl: text("image_url"),
+  description: text("description"),
+  price: integer("price"),
+  exp: integer("exp"),
+  rarity: text("rarity"),
+  flowerType: text("flower_type"),
+  seasons: text("seasons").array().notNull().default(sql`'{}'::text[]`),
+  light: text("light"),
+  color: text("color"),
+  source: text("source"),
+  vase: text("vase"),
+  materials: text("materials"),
+  /** Every infobox field as read from the wiki, so new wiki fields show up without code changes. */
+  wiki: jsonb("wiki").$type<Record<string, string>>(),
+  /** Guild competition points (14, 21, 23, 25, 28, 30). Null = not known yet. */
+  points: integer("points"),
+  /** False for "greens": recognised species that aren't point-tracked. */
+  trackable: boolean("trackable").notNull().default(true),
+  wikiSyncedAt: timestamp("wiki_synced_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("flowers_points_idx").on(t.points)]);
+
+/**
+ * Other names that mean the same flower: old wiki names (renames), sheet spellings ("Moon, Peach").
+ * key = canonicalKey(name): lowercase words, sorted, so word order and punctuation don't matter.
+ */
+export const flowerAliases = pgTable("flower_aliases", {
+  key: text("key").primaryKey(),
+  name: text("name").notNull(),
+  flowerId: integer("flower_id").notNull().references(() => flowers.id, { onDelete: "cascade" }),
+  source: text("source").notNull().default("sheet"), // wiki-redirect | sheet | admin
+});
+
+/** A player in the game: server number + in-game name. May be linked to a Discord account. */
+export const players = pgTable("players", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  server: integer("server").notNull(),
+  discordId: text("discord_id").unique(),
+  discordName: text("discord_name"),
+  avatarUrl: text("avatar_url"),
+  /** In this Discord server (a guild member), as opposed to an owner from another guild. */
+  isMember: boolean("is_member").notNull().default(false),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [uniqueIndex("players_server_name_idx").on(t.server, sql`lower(${t.name})`)]);
+
+/** Who owns which flower. */
+export const flowerOwners = pgTable("flower_owners", {
+  flowerId: integer("flower_id").notNull().references(() => flowers.id, { onDelete: "cascade" }),
+  playerId: integer("player_id").notNull().references(() => players.id, { onDelete: "cascade" }),
+  source: text("source").notNull().default("sheet"), // sheet | scan | site | discord
+  addedAt: timestamp("added_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.flowerId, t.playerId] }), index("flower_owners_player_idx").on(t.playerId)]);
+
+/** Public flower requests (/flower_request, Requests page). */
+export const requests = pgTable("requests", {
+  id: serial("id").primaryKey(),
+  flowerId: integer("flower_id").notNull().references(() => flowers.id, { onDelete: "cascade" }),
+  requesterDiscordId: text("requester_discord_id"),
+  requesterName: text("requester_name").notNull(),
+  quantity: integer("quantity").notNull(),
+  delivery: text("delivery").notNull(), // fields | stalls | either
+  note: text("note"),
+  status: text("status").notNull().default("open"), // open | filled | cancelled
+  filledBy: text("filled_by"),
+  closedAt: timestamp("closed_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("requests_status_idx").on(t.status)]);
+
+/** Gift / promo codes (replaces the Firebase "MGT Queens" codes and the bot's in-memory list). */
+export const codes = pgTable("codes", {
+  id: serial("id").primaryKey(),
+  code: text("code").notNull().unique(),
+  kind: text("kind").notNull().default("gift"), // gift | cdkey
+  window: text("window"), // cdkey time window, e.g. "22:00–22:30 EST"
+  rewards: text("rewards"),
+  expiresAt: timestamp("expires_at", { withTimezone: true }),
+  postedBy: text("posted_by"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
+ * The G-Comp quest board read from Quest-tab screenshots (/gcomp_scan). One row per slot (1-66).
+ * label: "Harvest Peach Moon", or a quest typed by a member ("Purchase VIP shop items").
+ */
+export const gcompSlots = pgTable("gcomp_slots", {
+  slot: integer("slot").primaryKey(),
+  label: text("label"),
+  flowerId: integer("flower_id").references(() => flowers.id, { onDelete: "set null" }),
+  state: text("state").notNull().default("available"), // available | ongoing | cooldown
+  points: integer("points"), // as shown in game (gold cards show double)
+  gold: boolean("gold").notNull().default(false),
+  /** The card's picture from the screenshot (small JPEG data URL), shown until the quest is named. */
+  image: text("image"),
+  readyAt: timestamp("ready_at", { withTimezone: true }), // when a cooldown ends
+  updatedBy: text("updated_by"),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Names a member scanned that matched no flower, for an admin to sort out. */
+export const missingReports = pgTable("missing_reports", {
+  id: serial("id").primaryKey(),
+  rawName: text("raw_name").notNull(),
+  reportedBy: text("reported_by"),
+  reportedByName: text("reported_by_name"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** An uploaded Excel file waiting for an admin to choose Merge or Replace. */
+export const imports = pgTable("imports", {
+  id: serial("id").primaryKey(),
+  filename: text("filename").notNull(),
+  createdBy: text("created_by"),
+  parsed: jsonb("parsed").$type<ParsedFlower[]>().notNull(),
+  summary: jsonb("summary").$type<Record<string, unknown>>(),
+  status: text("status").notNull().default("preview"), // preview | applied | discarded
+  mode: text("mode"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Key/value settings: admin role ids the bot reports, G-Comp webhook, last sync results. */
+export const settings = pgTable("settings", {
+  key: text("key").primaryKey(),
+  value: jsonb("value"),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export type ParsedFlower = {
+  name: string;
+  points: number | null;
+  trackable: boolean;
+  owners: [number, string][];
+};

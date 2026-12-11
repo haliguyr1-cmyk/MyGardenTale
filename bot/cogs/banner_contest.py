@@ -52,6 +52,8 @@ from typing import Optional
 
 import discord
 from discord.ext import commands, tasks
+
+from utils.admin import ADMIN_DENIED, admin_only_prefix
 import aiosqlite
 
 logger = logging.getLogger("gardentales.banner_contest")
@@ -324,7 +326,7 @@ class BannerContest(commands.Cog, name="Banner Contest"):
     # ─────────────────────────────────────────
 
     @commands.group(name="bannercontest", invoke_without_command=True)
-    @commands.has_permissions(manage_guild=True)
+    @admin_only_prefix()
     async def bannercontest(self, ctx: commands.Context):
         await ctx.send(
             "🎏 **Banner Contest** — admin commands:\n"
@@ -347,7 +349,7 @@ class BannerContest(commands.Cog, name="Banner Contest"):
         )
 
     @bannercontest.command(name="setup")
-    @commands.has_permissions(manage_guild=True)
+    @admin_only_prefix()
     async def bc_setup(self, ctx: commands.Context, thread: discord.Thread):
         """Bind the contest to a thread and post the submission announcement."""
         embed = discord.Embed(
@@ -374,7 +376,7 @@ class BannerContest(commands.Cog, name="Banner Contest"):
         await ctx.send(f"✅ Banner contest bound to {thread.mention}. Run `!bannercontest open` when ready!")
 
     @bannercontest.command(name="open")
-    @commands.has_permissions(manage_guild=True)
+    @admin_only_prefix()
     async def bc_open(self, ctx: commands.Context, submission_close: Optional[str] = None,
                        voting_close: Optional[str] = None):
         """Open the submission phase. Optional overrides: 'YYYY-MM-DD HH:MM' (UTC) for each deadline."""
@@ -409,7 +411,7 @@ class BannerContest(commands.Cog, name="Banner Contest"):
         )
 
     @bannercontest.command(name="review")
-    @commands.has_permissions(manage_guild=True)
+    @admin_only_prefix()
     async def bc_review(self, ctx: commands.Context):
         """List all pending submissions so the mod team can screen them."""
         pending = await self._get_submissions(ctx.guild.id, status="pending")
@@ -432,7 +434,7 @@ class BannerContest(commands.Cog, name="Banner Contest"):
             await ctx.send(embed=embed, file=file)
 
     @bannercontest.command(name="approve")
-    @commands.has_permissions(manage_guild=True)
+    @admin_only_prefix()
     async def bc_approve(self, ctx: commands.Context, submission_id: int):
         """Approve a submission — it will be eligible for the voting round.
 
@@ -470,7 +472,7 @@ class BannerContest(commands.Cog, name="Banner Contest"):
         await ctx.send(f"✅ Submission #{submission_id} approved for voting.")
 
     @bannercontest.command(name="reject")
-    @commands.has_permissions(manage_guild=True)
+    @admin_only_prefix()
     async def bc_reject(self, ctx: commands.Context, submission_id: int, *, reason: str = "Not appropriate for voting."):
         """Reject a submission — it will NOT go to voting."""
         sub = await self._get_submission(submission_id)
@@ -496,7 +498,7 @@ class BannerContest(commands.Cog, name="Banner Contest"):
                 pass
 
     @bannercontest.command(name="submitfor")
-    @commands.has_permissions(manage_guild=True)
+    @admin_only_prefix()
     async def bc_submitfor(self, ctx: commands.Context, member: discord.Member):
         """Submit a banner on someone else's behalf. Attach the image to this message."""
         success = await self._intake_submission(ctx, ctx.guild, member, allow_confirm=True)
@@ -516,7 +518,7 @@ class BannerContest(commands.Cog, name="Banner Contest"):
             pass
 
     @bannercontest.command(name="addlate")
-    @commands.has_permissions(manage_guild=True)
+    @admin_only_prefix()
     async def bc_addlate(self, ctx: commands.Context, member: discord.Member):
         """
         Add a banner on someone's behalf that never got processed correctly
@@ -563,7 +565,7 @@ class BannerContest(commands.Cog, name="Banner Contest"):
         )
 
     @bannercontest.command(name="close_submissions")
-    @commands.has_permissions(manage_guild=True)
+    @admin_only_prefix()
     async def bc_close_submissions(self, ctx: commands.Context):
         """Force-close submissions early and post approved banners for voting."""
         contest = await self._get_contest(ctx.guild.id)
@@ -573,7 +575,7 @@ class BannerContest(commands.Cog, name="Banner Contest"):
         await ctx.send("🔒 Submissions closed early — voting has started!")
 
     @bannercontest.command(name="finish_voting")
-    @commands.has_permissions(manage_guild=True)
+    @admin_only_prefix()
     async def bc_finish_voting(self, ctx: commands.Context):
         """Force-end voting early and announce the winner."""
         contest = await self._get_contest(ctx.guild.id)
@@ -583,7 +585,7 @@ class BannerContest(commands.Cog, name="Banner Contest"):
         await ctx.send("🏁 Voting closed early — winner announced!")
 
     @bannercontest.command(name="resume_voting")
-    @commands.has_permissions(manage_guild=True)
+    @admin_only_prefix()
     async def bc_resume_voting(self, ctx: commands.Context, hours: Optional[int] = 24):
         """
         Reopen voting after it already finished (or already started) so that
@@ -635,7 +637,7 @@ class BannerContest(commands.Cog, name="Banner Contest"):
             )
 
     @bannercontest.command(name="post_approved", aliases=["postapproved"])
-    @commands.has_permissions(manage_guild=True)
+    @admin_only_prefix()
     async def bc_post_approved(self, ctx: commands.Context):
         """
         Manually post every APPROVED submission that isn't already posted
@@ -683,7 +685,7 @@ class BannerContest(commands.Cog, name="Banner Contest"):
         await ctx.send(f"✅ Posted {len(unposted)} approved submission(s) into {thread.mention} for voting.")
 
     @bannercontest.command(name="status")
-    @commands.has_permissions(manage_guild=True)
+    @admin_only_prefix()
     async def bc_status(self, ctx: commands.Context):
         contest = await self._get_contest(ctx.guild.id)
         if not contest:
@@ -711,7 +713,7 @@ class BannerContest(commands.Cog, name="Banner Contest"):
         await ctx.send(embed=embed)
 
     @bannercontest.command(name="results")
-    @commands.has_permissions(manage_guild=True)
+    @admin_only_prefix()
     async def bc_results(self, ctx: commands.Context):
         """Show current vote tally."""
         approved = await self._get_submissions(ctx.guild.id, status="approved")
@@ -731,7 +733,7 @@ class BannerContest(commands.Cog, name="Banner Contest"):
         await ctx.send(embed=embed)
 
     @bannercontest.command(name="reset")
-    @commands.has_permissions(manage_guild=True)
+    @admin_only_prefix()
     async def bc_reset(self, ctx: commands.Context):
         await self._reset_contest(ctx.guild.id)
         await ctx.send("🗑️ Banner contest data wiped. Run `!bannercontest setup #thread` to start a new round.")
@@ -946,8 +948,8 @@ class BannerContest(commands.Cog, name="Banner Contest"):
 
     @bannercontest.error
     async def bannercontest_error(self, ctx: commands.Context, error):
-        if isinstance(error, commands.MissingPermissions):
-            await ctx.send("❌ You need **Manage Server** permission for that.", delete_after=8)
+        if isinstance(error, (commands.MissingPermissions, commands.CheckFailure)):
+            await ctx.send(ADMIN_DENIED, delete_after=8)
         elif isinstance(error, commands.ChannelNotFound) or isinstance(error, commands.BadArgument):
             await ctx.send("❌ Couldn't find that thread — mention it like `#banner-submissions`.")
         else:

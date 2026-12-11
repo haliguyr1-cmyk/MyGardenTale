@@ -6,7 +6,11 @@ posts them in a formatted table with live countdowns.
 """
 
 import discord
+from discord import app_commands
 from discord.ext import commands, tasks
+
+from utils.admin import admin_only_prefix
+from utils.site_api import SiteError, api
 import logging
 import base64
 import aiohttp
@@ -24,9 +28,10 @@ logger = logging.getLogger("gardentales.garden_tales")
 # Config
 # ─────────────────────────────────────────────
 
-# Uses Google Gemini Vision (free tier). Add GOOGLE_API_KEY to your .env
+# Uses Google Gemini Vision (free tier). Put GOOGLE_API_KEY (or GOOGLE_API_KEY1, GOOGLE_API_KEY2, ...)
+# in bot/.env. With several keys, the next one is tried when one hits its daily limit.
 # Get a free key at: https://aistudio.google.com
-GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY")
+GOOGLE_API_KEYS = [k for k in [os.getenv("GOOGLE_API_KEY")] + [os.getenv(f"GOOGLE_API_KEY{i}") for i in range(1, 10)] if k]
 GEMINI_API_URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent"
 
 EST_OFFSET = timedelta(hours=-4)
@@ -157,8 +162,23 @@ def reencode_for_gemini(
 # Gemini Vision API
 # ─────────────────────────────────────────────
 
+async def _post_gemini(payload: dict) -> dict:
+    """Sends the request with each key in turn until one isn't rate-limited or rejected."""
+    last = ""
+    async with aiohttp.ClientSession() as session:
+        for key in GOOGLE_API_KEYS:
+            async with session.post(f"{GEMINI_API_URL}?key={key}", json=payload) as resp:
+                if resp.status == 200:
+                    return await resp.json()
+                last = f"Gemini API error {resp.status}: {(await resp.text())[:300]}"
+                if resp.status not in (400, 403, 429):
+                    break
+                logger.warning(f"Gemini key ending ...{key[-4:]} failed ({resp.status}), trying the next one")
+    raise RuntimeError(last or "No Gemini API key configured")
+
+
 async def extract_code_data_from_image(image_bytes: bytes) -> dict:
-    if not GOOGLE_API_KEY:
+    if not GOOGLE_API_KEYS:
         raise ValueError("GOOGLE_API_KEY is not set in your .env. Get one free at https://aistudio.google.com")
 
     # Open the image once so both the first attempt and any retry share the
@@ -190,14 +210,7 @@ async def extract_code_data_from_image(image_bytes: bytes) -> dict:
             ]
         }
 
-        url = f"{GEMINI_API_URL}?key={GOOGLE_API_KEY}"
-
-        async with aiohttp.ClientSession() as session:
-            async with session.post(url, json=payload) as resp:
-                if resp.status != 200:
-                    error_text = await resp.text()
-                    raise RuntimeError(f"Gemini API error {resp.status}: {error_text}")
-                data = await resp.json()
+        data = await _post_gemini(payload)
 
         raw_text = data["candidates"][0]["content"]["parts"][0]["text"].strip()
         raw_text = re.sub(r"^```(?:json)?\s*", "", raw_text)
@@ -278,7 +291,7 @@ Rules:
 
 async def extract_rewards_from_image(image_bytes: bytes) -> dict:
     """Read a rewards/congratulations screenshot and return reward amounts."""
-    if not GOOGLE_API_KEY:
+    if not GOOGLE_API_KEYS:
         raise ValueError("GOOGLE_API_KEY is not set.")
 
     try:
@@ -314,12 +327,7 @@ Rules:
         ]
     }
 
-    url = f"{GEMINI_API_URL}?key={GOOGLE_API_KEY}"
-    async with aiohttp.ClientSession() as session:
-        async with session.post(url, json=payload) as resp:
-            if resp.status != 200:
-                raise RuntimeError(f"Gemini API error {resp.status}: {await resp.text()}")
-            data = await resp.json()
+    data = await _post_gemini(payload)
 
     raw_text = data["candidates"][0]["content"]["parts"][0]["text"].strip()
     raw_text = re.sub(r"^```(?:json)?\s*", "", raw_text)
@@ -483,25 +491,42 @@ async def _download_attachment(attachment: discord.Attachment) -> Optional[bytes
 # ─────────────────────────────────────────────
 
 class CodeStore:
-    def __init__(self):
-        self._codes: list[dict] = []
+    """Active codes live on the website (Codes page), so they survive restarts and show there too."""
 
-    def add_codes(self, new_codes: list[dict]):
-        existing = {c["code"].lower() for c in self._codes}
-        for code in new_codes:
-            if code["code"].lower() not in existing:
-                self._codes.append(code)
-                existing.add(code["code"].lower())
+    async def add_codes(self, new_codes: list[dict]):
+        for c in new_codes:
+            window = f"{c['window_start']}–{c['window_end']} EST" if c.get("window_start") and c.get("window_end") else None
+            await api.post("code-add", {
+                "trusted": True, "code": c["code"], "rewards": c.get("rewards_str"), "expiresAt": c["expire_utc"],
+                "postedBy": c.get("posted_by"), "kind": c.get("type", "gift"), "window": window,
+            })
 
-    def get_active(self) -> list[dict]:
-        now = utc_now()
-        self._codes = [c for c in self._codes if datetime.fromisoformat(c["expire_utc"]) > now]
-        return self._codes
+    async def get_active(self) -> list[dict]:
+        data = await api.get("codes")
+        out = []
+        for c in data.get("codes", []):
+            if not c.get("expiresAt"):
+                continue
+            start, _, end = (c.get("window") or "").replace(" EST", "").partition("–")
+            out.append({
+                "type": c.get("kind") or "gift", "code": c["code"], "rewards_str": c.get("rewards") or "—",
+                "expire_utc": datetime.fromisoformat(c["expiresAt"].replace("Z", "+00:00")).isoformat(),
+                "posted_by": c.get("postedBy") or "Unknown", "window_start": start or None, "window_end": end or None,
+            })
+        return out
 
-    def remove_by_code(self, code_str: str) -> bool:
-        before = len(self._codes)
-        self._codes = [c for c in self._codes if c["code"].lower() != code_str.lower()]
-        return len(self._codes) < before
+    async def remove_by_code(self, code_str: str) -> bool:
+        status, body = await api.post("code-remove", {"admin": True, "code": code_str})
+        return status == 200 and body.get("removed", 0) > 0
+
+
+async def _delete_invocation(ctx: commands.Context):
+    """Deletes the !command message (slash commands have none)."""
+    if ctx.interaction is None:
+        try:
+            await ctx.message.delete()
+        except Exception:
+            pass
 
 
 # ─────────────────────────────────────────────
@@ -527,7 +552,7 @@ class GardenTales(commands.Cog):
                 channel = self.bot.get_channel(channel_id)
                 if not channel:
                     continue
-                active = self.store.get_active()
+                active = await self.store.get_active()
                 msg = await channel.fetch_message(msg_id)
                 await msg.edit(embed=build_code_embed(active))
             except discord.NotFound:
@@ -539,8 +564,9 @@ class GardenTales(commands.Cog):
     async def before_refresh(self):
         await self.bot.wait_until_ready()
 
-    @commands.command(name="code", aliases=["gardencode", "gtcode"])
-    async def submit_code(self, ctx: commands.Context):
+    @commands.hybrid_command(name="code", aliases=["gardencode", "gtcode"], description="Post a gift code from a screenshot")
+    @app_commands.describe(screenshot="Screenshot showing the code (or send it after the prompt)")
+    async def submit_code(self, ctx: commands.Context, screenshot: Optional[discord.Attachment] = None):
         """Submit a Garden Tale promo code screenshot.
         Usage: !code            → bot prompts you to send the image
                !code <image>    → attach the image directly to the !code message
@@ -548,13 +574,13 @@ class GardenTales(commands.Cog):
         # ── Fast path: image attached directly to the !code message ──────────
         # Download immediately — CDN links expire within minutes, so we grab
         # the bytes before doing anything else (delete, prompt, confirm, etc.)
-        if ctx.message.attachments:
-            attachment = ctx.message.attachments[0]
+        if ctx.interaction is not None:
+            await ctx.defer()
+        direct = screenshot or (ctx.message.attachments[0] if ctx.interaction is None and ctx.message.attachments else None)
+        if direct:
+            attachment = direct
             image_bytes = await _download_attachment(attachment)
-            try:
-                await ctx.message.delete()
-            except discord.Forbidden:
-                pass
+            await _delete_invocation(ctx)
             if image_bytes is None:
                 await ctx.send(
                     "❌ Could not download the attached image. Please try again.",
@@ -565,10 +591,7 @@ class GardenTales(commands.Cog):
 
         # ── Slow path: prompt the user to send the image ──────────────────────
         else:
-            try:
-                await ctx.message.delete()
-            except discord.Forbidden:
-                pass
+            await _delete_invocation(ctx)
 
             prompt_msg = await ctx.send(
                 "📸 **Garden Tale Code Scanner**\n"
@@ -751,8 +774,12 @@ class GardenTales(commands.Cog):
             await prompt_msg.edit(content="❌ Cancelled.", embed=None)
             return
 
-        self.store.add_codes(parsed_entries)
-        active      = self.store.get_active()
+        try:
+            await self.store.add_codes(parsed_entries)
+            active = await self.store.get_active()
+        except SiteError as e:
+            await prompt_msg.edit(content=f"❌ Couldn't save the code(s) to the website: {e}", embed=None)
+            return
         board_embed = build_code_embed(active)
 
         existing = self._board_messages.get(ctx.guild.id)
@@ -780,34 +807,28 @@ class GardenTales(commands.Cog):
             delete_after=5,
         )
 
-    @commands.command(name="codes", aliases=["activecodes", "gtcodes"])
+    @commands.hybrid_command(name="codes", aliases=["activecodes", "gtcodes"], description="Show the active gift codes")
     async def show_codes(self, ctx: commands.Context):
         """Show active Garden Tale promo codes."""
-        try:
-            await ctx.message.delete()
-        except Exception:
-            pass
-        active = self.store.get_active()
+        await _delete_invocation(ctx)
+        active = await self.store.get_active()
         embed = build_code_embed(active)
         msg = await ctx.send(embed=embed)
         self._board_messages[ctx.guild.id] = (ctx.channel.id, msg.id)
 
-    @commands.command(name="removecode", aliases=["expirecode"])
-    @commands.has_permissions(manage_messages=True)
+    @commands.hybrid_command(name="removecode", aliases=["expirecode"], description="(President/VP) Remove a gift code")
+    @admin_only_prefix()
     async def remove_code(self, ctx: commands.Context, *, code: str):
         """Remove a code manually. Usage: !removecode golden2 oxalis"""
-        try:
-            await ctx.message.delete()
-        except Exception:
-            pass
-        removed = self.store.remove_by_code(code.strip())
+        await _delete_invocation(ctx)
+        removed = await self.store.remove_by_code(code.strip())
         if removed:
             await ctx.send(f"🗑️ Removed `{code}`.", delete_after=5)
             existing = self._board_messages.get(ctx.guild.id)
             if existing:
                 ch_id, msg_id = existing
                 try:
-                    active = self.store.get_active()
+                    active = await self.store.get_active()
                     ch = self.bot.get_channel(ch_id)
                     msg = await ch.fetch_message(msg_id)
                     await msg.edit(embed=build_code_embed(active))
@@ -816,16 +837,13 @@ class GardenTales(commands.Cog):
         else:
             await ctx.send(f"❓ `{code}` not found.", delete_after=5)
 
-    @commands.command(name="setcodechannel")
-    @commands.has_permissions(administrator=True)
-    async def set_code_channel(self, ctx: commands.Context, channel: discord.TextChannel = None):
+    @commands.hybrid_command(name="setcodechannel", description="(President/VP) Post the live code board in a channel")
+    @admin_only_prefix()
+    async def set_code_channel(self, ctx: commands.Context, channel: Optional[discord.TextChannel] = None):
         """Pin the code board to a channel. Usage: !setcodechannel #garden-codes"""
         target = channel or ctx.channel
-        try:
-            await ctx.message.delete()
-        except Exception:
-            pass
-        active = self.store.get_active()
+        await _delete_invocation(ctx)
+        active = await self.store.get_active()
         embed = build_code_embed(active)
         msg = await target.send(embed=embed)
         self._board_messages[ctx.guild.id] = (target.id, msg.id)
