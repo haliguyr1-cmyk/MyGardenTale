@@ -28,6 +28,7 @@ from discord import app_commands
 from discord.ext import commands, tasks
 
 from config import Config
+from utils import admin as admin_utils
 from utils.admin import admin_only, admin_roles_report, is_admin, is_moderator
 from utils.site_api import SiteError, api, catalog
 
@@ -131,10 +132,25 @@ class Site(commands.Cog):
             return [g] if g else []
         return list(self.bot.guilds)[:1]
 
-    @tasks.loop(minutes=15)
+    async def load_extra_admins(self):
+        try:
+            admins = (await api.get("extra-admins")).get("admins", [])
+        except SiteError as e:
+            logger.warning(f"Couldn't read the extra admins from the website: {e}")
+            return
+        self._set_extra(admins)
+
+    @staticmethod
+    def _set_extra(admins: list[dict]):
+        admin_utils.EXTRA_ADMIN_IDS.clear()
+        admin_utils.EXTRA_ADMIN_IDS.update(str(a["id"]) for a in admins if a.get("id"))
+
+    @tasks.loop(minutes=5)
     async def report_loop(self):
-        for g in self._main_guilds():
-            await self.report_admins(g)
+        await self.load_extra_admins()
+        if self.report_loop.current_loop % 3 == 0:  # roles every 15 minutes (and on role changes)
+            for g in self._main_guilds():
+                await self.report_admins(g)
 
     @report_loop.before_loop
     async def before_report(self):
@@ -258,6 +274,8 @@ class Site(commands.Cog):
                 "`/flower_import` Excel → preview → Merge/Replace · `/flower_export` Excel download · `/flower_wiki_sync`\n"
                 "`/gcomp_scan` G-Comp board from screenshots (moderators too) · `/gcomp channel|post|layout|status` · `/gcomp_learn_wiki`\n"
                 "`/removecode` · `/setcodechannel` · `!setplantchannel` · `!bannercontest`\n"
+                "`/admin_add` / `/admin_remove` give or take admin · `/admins` who has it\n"
+                "`/bot-reboot` restart the bot and install the latest update from GitHub\n"
                 f"Website admin page: {site_link('/admin')}"
             ), inline=False)
         await interaction.response.send_message(embed=e, ephemeral=True)
@@ -335,6 +353,52 @@ class Site(commands.Cog):
         if r["renamed"]:
             lines.append("Renamed: " + ", ".join(f"{a} → {b}" for a, b in r["renamed"][:15]))
         await interaction.followup.send("\n".join(lines)[:1900], ephemeral=True)
+
+
+    # ------------------------------------------------------------------ admins added by name
+    async def _change_admin(self, interaction: discord.Interaction, member: discord.Member, remove: bool):
+        await interaction.response.defer(ephemeral=True)
+        try:
+            status, body = await api.post("extra-admin", {
+                "admin": True, "targetId": str(member.id), "name": member.display_name,
+                "by": interaction.user.display_name, "remove": remove,
+            })
+        except SiteError as e:
+            await interaction.followup.send(f"❌ {e}", ephemeral=True)
+            return
+        if status != 200:
+            await interaction.followup.send(f"❌ {body.get('error', 'The website refused that.')}", ephemeral=True)
+            return
+        self._set_extra(body.get("admins", []))
+        if remove:
+            still = " They still have admin through their Discord role." if is_admin(member) else ""
+            await interaction.followup.send(f"✅ {member.mention} is no longer an admin by name.{still}", ephemeral=True)
+        else:
+            await interaction.followup.send(
+                f"✅ {member.mention} is now an admin on the bot and the website ({site_link('/admin')}).", ephemeral=True)
+
+    @app_commands.command(name="admin_add", description="(President/VP) Give a member admin on the bot and website")
+    @app_commands.describe(member="Who gets admin")
+    @admin_only()
+    async def admin_add(self, interaction: discord.Interaction, member: discord.Member):
+        await self._change_admin(interaction, member, remove=False)
+
+    @app_commands.command(name="admin_remove", description="(President/VP) Take away admin given with /admin_add")
+    @app_commands.describe(member="Whose admin to remove")
+    @admin_only()
+    async def admin_remove(self, interaction: discord.Interaction, member: discord.Member):
+        await self._change_admin(interaction, member, remove=True)
+
+    @app_commands.command(name="admins", description="Who has admin on the bot and website")
+    async def admins(self, interaction: discord.Interaction):
+        await self.load_extra_admins()
+        g = interaction.guild
+        role_holders = sorted({m.mention for r in (g.roles if g else []) if r.name.casefold() in {n.casefold() for n in Config.ADMIN_ROLE_NAMES} for m in r.members})
+        by_name = [f"<@{i}>" for i in sorted(admin_utils.EXTRA_ADMIN_IDS)]
+        e = discord.Embed(title="Admins", color=discord.Color.gold())
+        e.add_field(name=" / ".join(Config.ADMIN_ROLE_NAMES), value=", ".join(role_holders)[:1020] or "nobody", inline=False)
+        e.add_field(name="Added by name (/admin_add)", value=", ".join(by_name)[:1020] or "nobody", inline=False)
+        await interaction.response.send_message(embed=e, ephemeral=True)
 
 
 async def setup(bot: commands.Bot):

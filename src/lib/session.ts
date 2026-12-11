@@ -8,11 +8,15 @@ import { getSetting } from "./settings";
 /** What the bot last reported: role ids for ADMIN_ROLE_NAMES (President, Vice President) and who holds them. */
 export type AdminInfo = { roleIds: string[]; userIds: string[]; roleNames: string[]; missing?: string[]; at?: string };
 
+/** Discord accounts given admin by name (`/admin_add` in Discord or the Admin page), on top of the roles. */
+export type ExtraAdmin = { id: string; name: string; by?: string; at?: string };
+export const getExtraAdmins = async () => (await getSetting<ExtraAdmin[]>("extraAdmins")) ?? [];
+
 export const envAdminIds = () => (process.env.ADMIN_DISCORD_IDS ?? "").split(",").map((x) => x.trim()).filter(Boolean);
 
 /**
  * The logged-in Discord user. Everyone who can log in is a member of the guild's Discord server.
- * Admins: President / Vice President (as reported by the bot), or ADMIN_DISCORD_IDS.
+ * Admins: President / Vice President (as reported by the bot), accounts added with /admin_add, or ADMIN_DISCORD_IDS.
  */
 export async function getViewer() {
   const session = await auth().catch((e) => {
@@ -21,8 +25,9 @@ export async function getViewer() {
   });
   if (!session?.discordId) return null;
   const [player] = await db.select().from(t.players).where(eq(t.players.discordId, session.discordId)).catch(() => []);
-  const info = await getSetting<AdminInfo>("adminInfo");
+  const [info, extra] = await Promise.all([getSetting<AdminInfo>("adminInfo"), getExtraAdmins()]);
   const isAdmin = envAdminIds().includes(session.discordId)
+    || extra.some((a) => a.id === session.discordId)
     || !!info?.userIds?.includes(session.discordId)
     || !!info?.roleIds?.some((id) => session.roles.includes(id));
   return { session, player: player ?? null, isAdmin };

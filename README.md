@@ -95,6 +95,7 @@ No Google Sheet or Android app is needed any more.
 |---|---|
 | Flowers | `/flower_search`, `/flower_request`, `/requests`, `/request_done`, `/flower_update_myflowers` (screenshots), `/myflowers`, `/link`, `/unlink` |
 | Guild | `/codes`, `/code` (screenshot → Gemini reads it), `/site` |
+| Admins | `/admin_add @member` gives someone admin on the bot and website without the Discord role (also on the Admin page), `/admin_remove`, `/admins`, `/bot-reboot` (restarts the bot; `start-bot.bat` installs the latest version from GitHub as it starts) |
 | Moderators | `/gcomp_scan` (Quest-tab screenshots → G-Comp board on the website and in Discord) |
 | Fun | `/oracle`, `/getinthevan`, `/fairygodmother`, the plant game, `!bannersubmit` (DM, banner contest) |
 | President / VP | `/gcomp_scan`, `/gcomp channel/post/layout/status`, `/flower_import`, `/flower_export`, `/flower_wiki_sync`, `/gcomp_learn_wiki`, `/removecode`, `/setcodechannel`, `/setplantchannel`, `!bannercontest …` |

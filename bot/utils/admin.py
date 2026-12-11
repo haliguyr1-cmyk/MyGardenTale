@@ -1,6 +1,7 @@
 """
 Who counts as a bot/website admin: members with one of ADMIN_ROLE_NAMES (default "President" and
-"Vice President"), the server owner, and anyone listed in ADMIN_DISCORD_IDS. One place for every cog.
+"Vice President"), the server owner, anyone listed in ADMIN_DISCORD_IDS, and accounts added with
+/admin_add (kept on the website, refreshed by the site cog). One place for every cog.
 """
 import discord
 from discord import app_commands
@@ -9,8 +10,12 @@ from discord.ext import commands
 from config import Config
 
 
+# Discord ids given admin with /admin_add or on the website's Admin page (filled in by cogs/site.py).
+EXTRA_ADMIN_IDS: set[str] = set()
+
+
 def is_admin(user: discord.abc.User) -> bool:
-    if str(user.id) in Config.ADMIN_DISCORD_IDS:
+    if str(user.id) in Config.ADMIN_DISCORD_IDS or str(user.id) in EXTRA_ADMIN_IDS:
         return True
     if not isinstance(user, discord.Member):
         return False

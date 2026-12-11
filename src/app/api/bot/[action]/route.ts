@@ -12,6 +12,8 @@ import { parseWorkbook } from "@/lib/excel";
 import { applyImport, planImport } from "@/lib/import";
 import { applyGuild, planGuild } from "@/lib/guild-import";
 import { setSetting } from "@/lib/settings";
+import { getExtraAdmins } from "@/lib/session";
+import { addExtraAdmin, removeExtraAdmin } from "@/lib/admins";
 import { syncFromWiki } from "@/lib/wiki";
 
 export const maxDuration = 60;
@@ -103,6 +105,9 @@ export async function GET(req: NextRequest, ctx: RouteContext<"/api/bot/[action]
     case "settings":
       return Response.json({ siteUrl: siteUrl() });
 
+    case "extra-admins":
+      return Response.json({ admins: await getExtraAdmins() });
+
     case "export": {
       const buf = await exportWorkbook();
       return new Response(new Uint8Array(buf), { headers: { "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" } });
@@ -141,6 +146,16 @@ export async function POST(req: NextRequest, ctx: RouteContext<"/api/bot/[action
         }
       }
       return Response.json({ ok: true });
+    }
+
+    case "extra-admin": {
+      // Grant or remove admin for one Discord account (only the bot's admins can ask for this).
+      if (!isAdmin) return err("admins only", 403);
+      const target = String(body.targetId ?? "");
+      const admins = body.remove === true
+        ? await removeExtraAdmin(target)
+        : await addExtraAdmin(target, String(body.name ?? ""), String(body.by ?? ""));
+      return Response.json({ ok: true, admins });
     }
 
     case "wiki-sync": {

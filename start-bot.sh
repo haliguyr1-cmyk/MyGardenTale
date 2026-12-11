@@ -5,6 +5,11 @@ main() {
   python3 --version
   export MGT_SUPERVISED=1
   while true; do
+    if command -v git >/dev/null && git -C .. rev-parse -q --verify HEAD >/dev/null 2>&1; then
+      echo "Getting the latest bot from GitHub..."
+      GIT_TERMINAL_PROMPT=0 git -C .. fetch -q origin main && git -C .. checkout -q -f -B main origin/main \
+        || echo "Could not update; starting with the files it has."
+    fi
     [ -x .venv/bin/python ] || python3 -m venv .venv || exit 1
     if ! cmp -s requirements.txt .venv/installed-requirements.txt; then
       .venv/bin/pip install -r requirements.txt || { echo "The bot's packages did not install."; exit 1; }
