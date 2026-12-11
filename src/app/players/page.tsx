@@ -12,7 +12,7 @@ export default async function PlayersPage({ searchParams }: PageProps<"/players"
   const scope = sp.scope === "all" ? "all" : "guild";
   const all = await listPlayers();
   const players = all
-    .filter((p) => (scope === "all" || p.isMember) && (!q || p.name.toLowerCase().includes(q) || (p.discordName ?? "").toLowerCase().includes(q) || `s${p.server}` === q))
+    .filter((p) => (scope === "all" || p.isMember || p.guildStatus === "member") && (!q || p.name.toLowerCase().includes(q) || (p.discordName ?? "").toLowerCase().includes(q) || `s${p.server}` === q))
     .sort((a, b) => b.points - a.points || b.flowers - a.flowers || a.name.localeCompare(b.name));
   const tab = (v: string, label: string) => (
     <Link href={`/players?scope=${v}${q ? `&q=${encodeURIComponent(q)}` : ""}`}
@@ -22,7 +22,7 @@ export default async function PlayersPage({ searchParams }: PageProps<"/players"
     <div className="space-y-4">
       <h1 className="h1">Players</h1>
       <div className="flex flex-wrap items-center gap-2">
-        {tab("guild", `Our guild (${all.filter((p) => p.isMember).length})`)}
+        {tab("guild", `Our guild (${all.filter((p) => p.isMember || p.guildStatus === "member").length})`)}
         {tab("all", `All owners (${all.length})`)}
         <form className="ml-auto flex gap-2">
           <input type="hidden" name="scope" value={scope} />

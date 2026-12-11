@@ -41,19 +41,19 @@ test("reads the sheet layout: tiers, owners, unknown points and greens", () => {
   assert.equal(by("Blue Leaf Sago Palm").trackable, false);
 });
 
-test("the Excel export reads back in with the same flowers, points and owners", async () => {
+test("the Excel download uses the sheet layout and reads back in with the same flowers, points and owners", async () => {
   const original = parseWorkbookSheets(sheetLikeWorkbook());
   const buf = await buildWorkbook(original.map((p) => ({
     name: p.name, points: p.points, trackable: p.trackable, rarity: null,
     owners: p.owners.map(([server, name]) => ({ server, name })),
   })));
-  const back = await parseWorkbook(buf);
+  const back = (await parseWorkbook(buf)).flowers;
   const norm = (xs: typeof original) => xs.map((x) => ({ ...x, owners: [...x.owners].sort() })).sort((a, b) => a.name.localeCompare(b.name));
   assert.deepEqual(norm(back), norm(original));
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.load(buf as unknown as ArrayBuffer);
-  assert.ok(wb.getWorksheet("TABLE"), "has the plain table tab");
-  assert.equal(wb.getWorksheet("TABLE")!.getRow(1).getCell(1).value, "Flower");
+  const list = wb.getWorksheet("FLOWER LIST")!;
+  assert.deepEqual([1, 2, 3, 4].map((c) => list.getRow(1).getCell(c).value), ["COLOUR", "VALUE", "FLOWER", "OWNERS"], "the guild sheet's own layout");
 });
 
 test("flower names match regardless of word order, commas, case and accents", () => {
@@ -124,4 +124,73 @@ test("G-Comp quest labels match the bot's board", () => {
   assert.equal(parseQuest("m00s 47 Purchase 5 items from the VIP Shop O15 48 0/5 15").label, "Purchase 5 items from the VIP Shop");
   assert.equal(parseQuest("15m Complete 13 customer orders 0/13 13 →13").label, "Complete 13 customer orders");
   assert.equal(parseQuest("3d 23h 46 49 23 23 47 50").kind, "cooldown");
+});
+
+import { parseComp, parseDay, parseMember, parseNum, parseGuildWorkbook, parseFlowerTable } from "../src/lib/guild-sheet";
+
+test("guild sheet values: numbers, G-Comp cells, member names", () => {
+  assert.equal(parseNum("16.7k"), 16700);
+  assert.equal(parseNum("12.k"), 12000);
+  assert.equal(parseNum("ZERO"), 0);
+  assert.equal(parseNum("N/A"), null);
+  assert.deepEqual(parseComp("15|192"), { quests: 15, points: 192 });
+  assert.deepEqual(parseComp("172 (10)"), { points: 172, quests: 10 });
+  assert.deepEqual(parseComp("305"), { quests: null, points: 305 });
+  assert.equal(parseComp("N/A"), null);
+  assert.deepEqual(parseMember("S49.1ninu"), { server: 49, name: "1ninu" });
+  assert.deepEqual(parseMember("S60CameliaJoy"), { server: 60, name: "CameliaJoy" });
+  assert.deepEqual(parseMember("S1. Rhee"), { server: 1, name: "Rhee" });
+  assert.deepEqual(parseMember("S.29 RockDoc"), { server: 29, name: "RockDoc" });
+  assert.equal(parseMember("TOTAL"), null);
+});
+
+test("sheet dates: the weekday fixes a mistyped day; the year comes from the tab or the weekday", () => {
+  assert.equal(parseDay("Wed. Sept 31", 2026), "2026-09-30");   // no Sept 31: Wednesday is the 30th
+  assert.equal(parseDay("Wed. Sept 24", 2026), "2026-09-23");   // typed 24, the Wednesday is the 23rd
+  assert.equal(parseDay("Tues. June 09", 2026), "2026-06-09");
+  assert.equal(parseDay("Sat.Aug 29", 2026), "2026-08-29");
+  assert.equal(parseDay("Sun. Oct 18", undefined, new Date("2026-12-10T12:00:00Z")), "2026-10-18");
+  assert.equal(parseDay("August 02, 2026"), "2026-08-02");
+});
+
+test("reads the guild workbook: flower table, roster, history, G-Comp weeks, former members", () => {
+  const wb = new ExcelJS.Workbook();
+  const fl = wb.addWorksheet("FLOWER LIST");
+  fl.addRow(["COLOUR", "VALUE", "FLOWER", "OWNERS"]);
+  fl.addRow(["", 23, "Abutilon, Amethyst", "S11.Fuk Mi, S11.HECATE, S.29 RockDoc"]);
+  fl.addRow(["", null, "Moon, Bright (S1 only)", "S1.Bee"]);
+  fl.addRow(["GREEN", null, "Blue-leaf Sago Palm", ""]);
+  const c = wb.addWorksheet("CONTRIBUTION");
+  c.addRow(["", "", "", "", "Sun. Oct 18", "", "Sun. Oct 11", ""]);
+  c.addRow(["ROLE", "TOTAL", "MEMBER", "LEV", "Const", "Comp", "CONST", "COMP"]);
+  c.addRow(["PREZ", "17.4k", "S41.Mars", "54", "", "800", "120", "24|1310"]);
+  c.addRow(["MEMB", "30", "S64.AbajoJuno", "25", "ZERO", ""]);
+  const h = wb.addWorksheet("HIST SEPT 2026");
+  h.addRow(["", "", "", "Wed. Sept 31", "", "Tue. Sept 30", ""]);
+  h.addRow(["", "MEMBER", "LEV", "CONST", "COMP", "CONST", "COMP"]);
+  h.addRow(["16k", "S41.Mars", "53", "120", "5|214", "120", "3|126"]);
+  const cs = wb.addWorksheet("COMP STATS");
+  cs.addRow([null, "October 18, 2026"]);
+  cs.addRow([null, "RANK", "GUILD", "ID #", "LEVEL", "MEMBERS", "TOT PTS", "AVG PER"]);
+  cs.addRow([null, "1", "QUEENS", "1100013", "11", "48/48", "27727", "578"]);
+  cs.addRow([null, "2", "ValinorAF", "2800064", "6", "22/31", "25477", "1158"]);
+  const g = wb.addWorksheet("GONE");
+  g.addRow([null, "S56.Alvorecer7", null, "S43.JD"]);
+
+  const flowers = parseFlowerTable(fl)!;
+  assert.deepEqual(flowers[0], { name: "Abutilon, Amethyst", points: 23, trackable: true, owners: [[11, "Fuk Mi"], [11, "HECATE"], [29, "RockDoc"]] });
+  assert.equal(flowers[1].name, "Moon, Bright");
+  assert.equal(flowers[2].trackable, false);
+
+  const d = parseGuildWorkbook(wb, new Date("2026-12-10T12:00:00Z"))!;
+  assert.equal(d.rosterDay, "2026-10-18");
+  assert.deepEqual(d.roster[0], { server: 41, name: "Mars", role: "PREZ", contribution: 17400, level: 54 });
+  assert.equal(d.roster[1].contribution, 30);
+  assert.deepEqual(d.snapshots.map((s) => s.day).sort(), ["2026-09-30", "2026-10-18", "2026-10-18"]);
+  const mars = d.days.filter((x) => x.name === "Mars").sort((a, b) => a.day.localeCompare(b.day));
+  assert.deepEqual(mars.map((x) => [x.day, x.construction, x.compQuests, x.compPoints]), [
+    ["2026-09-29", 120, 3, 126], ["2026-09-30", 120, 5, 214], ["2026-10-11", 120, 24, 1310], ["2026-10-18", null, null, 800],
+  ]);
+  assert.deepEqual(d.weeks.map((w) => [w.week, w.rank, w.guild, w.points]), [["2026-10-18", 1, "QUEENS", 27727], ["2026-10-18", 2, "ValinorAF", 25477]]);
+  assert.deepEqual(d.gone, [{ server: 56, name: "Alvorecer7" }, { server: 43, name: "JD" }]);
 });

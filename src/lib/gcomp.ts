@@ -46,7 +46,11 @@ export async function fetchBoard(): Promise<Board> {
   if (!url) return { slots: [], configured: false };
   try {
     const res = await fetch(url, { cache: "no-store", redirect: "follow", signal: AbortSignal.timeout(20_000) });
-    const data = await res.json() as { status?: string; slots?: { slot?: unknown; flower?: unknown; type?: unknown }[]; message?: string };
+    const text = await res.text();
+    if (text.trimStart().startsWith("<")) {
+      return { slots: [], configured: true, error: "The Apps Script link answered with a web page instead of the board (its access isn't set to \"Anyone\", or that deployment has no doGet). Post Quest-tab screenshots with /gcomp_scan instead, or clear the link on the Admin page." };
+    }
+    const data = JSON.parse(text) as { status?: string; slots?: { slot?: unknown; flower?: unknown; type?: unknown }[]; message?: string };
     if (data.status !== "ok") return { slots: [], configured: true, error: data.message ?? "The board webhook didn't answer ok." };
     const slots = (data.slots ?? []).map((s) => {
       const slot = slotNumber(s?.slot);

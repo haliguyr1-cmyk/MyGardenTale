@@ -5,6 +5,7 @@ import { requireViewer } from "@/lib/session";
 import { FlowerImage } from "@/components/FlowerImage";
 import { TierChip } from "@/components/TierChip";
 import { toggleOwner, unlinkPlayer } from "@/app/actions";
+import { MemberHistory } from "@/components/MemberHistory";
 
 export default async function PlayerPage({ params }: PageProps<"/players/[id]">) {
   const viewer = await requireViewer();
@@ -19,12 +20,14 @@ export default async function PlayerPage({ params }: PageProps<"/players/[id]">)
         {p.avatarUrl && <img src={p.avatarUrl} alt="" className="h-12 w-12 rounded-full" />}
         <div>
           <h1 className="h1">{p.name}</h1>
-          <p className="text-sm text-muted">Server {p.server}{p.discordName ? ` · Discord: ${p.discordName}` : ""} · {p.flowers.length} flowers · {points} G-Comp pts</p>
+          <p className="text-sm text-muted">Server {p.server}{p.discordName ? ` · Discord: ${p.discordName}` : ""} · {p.flowers.length} flowers · {points.toLocaleString("en-CA")} flower points</p>
         </div>
         {viewer.isAdmin && p.discordId && (
           <form action={unlinkPlayer} className="ml-auto"><input type="hidden" name="id" value={p.id} /><button className="btn-ghost">Unlink Discord</button></form>
         )}
       </div>
+      <MemberHistory player={{ ...p, statsDay: p.statsDay ? String(p.statsDay) : null }} />
+      <h2 className="h2">Flowers ({p.flowers.length})</h2>
       {canEdit && <p className="text-xs text-muted">Add flowers from a flower&apos;s page, or in bulk on <Link href="/me" className="link">Me</Link>. Remove one with ✕.</p>}
       <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-5">
         {p.flowers.map((f) => (

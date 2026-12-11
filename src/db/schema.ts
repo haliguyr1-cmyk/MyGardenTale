@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
-  boolean, index, integer, jsonb, pgTable, primaryKey, serial, text, timestamp, uniqueIndex,
+  boolean, date, index, integer, jsonb, pgTable, primaryKey, serial, text, timestamp, uniqueIndex,
 } from "drizzle-orm/pg-core";
 
 /**
@@ -57,6 +57,12 @@ export const players = pgTable("players", {
   avatarUrl: text("avatar_url"),
   /** In this Discord server (a guild member), as opposed to an owner from another guild. */
   isMember: boolean("is_member").notNull().default(false),
+  /** From the guild sheet's CONTRIBUTION tab: "member" (on the roster) or "gone" (left the guild). */
+  guildStatus: text("guild_status"),
+  role: text("role"), // PREZ | VP | STEW | ELITE | MEMB
+  level: integer("level"),
+  contribution: integer("contribution"), // total guild contribution
+  statsDay: date("stats_day"), // the sheet day these numbers are from
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [uniqueIndex("players_server_name_idx").on(t.server, sql`lower(${t.name})`)]);
@@ -83,6 +89,36 @@ export const requests = pgTable("requests", {
   closedAt: timestamp("closed_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [index("requests_status_idx").on(t.status)]);
+
+/** One member's numbers for one day, from the CONTRIBUTION and HIST tabs. */
+export const memberDays = pgTable("member_days", {
+  playerId: integer("player_id").notNull().references(() => players.id, { onDelete: "cascade" }),
+  day: date("day").notNull(),
+  construction: integer("construction"), // daily construction contribution (0-120)
+  compQuests: integer("comp_quests"), // G-Comp quests done so far that week
+  compPoints: integer("comp_points"), // G-Comp points so far that week
+}, (t) => [primaryKey({ columns: [t.playerId, t.day] }), index("member_days_day_idx").on(t.day)]);
+
+/** A member's totals as of a day (each tab's newest date): contribution, level, role. */
+export const memberSnapshots = pgTable("member_snapshots", {
+  playerId: integer("player_id").notNull().references(() => players.id, { onDelete: "cascade" }),
+  day: date("day").notNull(),
+  contribution: integer("contribution"),
+  level: integer("level"),
+  role: text("role"),
+}, (t) => [primaryKey({ columns: [t.playerId, t.day] })]);
+
+/** Weekly G-Comp results from the COMP STATS tab: the top guilds of each week. */
+export const compWeeks = pgTable("comp_weeks", {
+  week: date("week").notNull(),
+  rank: integer("rank"),
+  guild: text("guild").notNull(),
+  guildCode: text("guild_code"),
+  level: integer("level"),
+  members: text("members"), // "33/40"
+  points: integer("points"),
+  avgPoints: integer("avg_points"),
+}, (t) => [primaryKey({ columns: [t.week, t.guild] })]);
 
 /** Gift / promo codes (replaces the Firebase "MGT Queens" codes and the bot's in-memory list). */
 export const codes = pgTable("codes", {
@@ -129,6 +165,7 @@ export const imports = pgTable("imports", {
   filename: text("filename").notNull(),
   createdBy: text("created_by"),
   parsed: jsonb("parsed").$type<ParsedFlower[]>().notNull(),
+  guild: jsonb("guild").$type<GuildData | null>(),
   summary: jsonb("summary").$type<Record<string, unknown>>(),
   status: text("status").notNull().default("preview"), // preview | applied | discarded
   mode: text("mode"),
@@ -141,6 +178,16 @@ export const settings = pgTable("settings", {
   value: jsonb("value"),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+export type SheetPlayer = { server: number; name: string };
+export type GuildData = {
+  roster: (SheetPlayer & { role: string | null; contribution: number | null; level: number | null })[];
+  rosterDay: string | null; // the CONTRIBUTION tab's newest day (YYYY-MM-DD)
+  snapshots: (SheetPlayer & { day: string; role: string | null; contribution: number | null; level: number | null })[];
+  days: (SheetPlayer & { day: string; construction: number | null; compQuests: number | null; compPoints: number | null })[];
+  weeks: { week: string; rank: number | null; guild: string; guildCode: string | null; level: number | null; members: string | null; points: number | null; avgPoints: number | null }[];
+  gone: SheetPlayer[];
+};
 
 export type ParsedFlower = {
   name: string;

@@ -10,7 +10,7 @@ const url = process.env.TEST_DATABASE_URL;
 if (!url) throw new Error("Set TEST_DATABASE_URL to a throwaway database");
 process.env.DATABASE_URL = url;
 
-const { db, t } = await import("../src/db");
+const { db } = await import("../src/db");
 const { sql } = await import("drizzle-orm");
 const { parseWorkbookSheets } = await import("../src/lib/excel");
 const { applyImport, planImport } = await import("../src/lib/import");
@@ -61,7 +61,7 @@ after(async () => {
 });
 
 before(async () => {
-  await db.execute(sql`truncate flowers, flower_aliases, players, flower_owners, requests, codes, missing_reports, imports, settings restart identity cascade`);
+  await db.execute(sql`truncate flowers, flower_aliases, players, flower_owners, requests, codes, missing_reports, imports, settings, gcomp_slots, member_days, member_snapshots, comp_weeks restart identity cascade`);
 });
 
 test("one-time sheet import, then the wiki sync links the sheet's names to wiki pages", async () => {

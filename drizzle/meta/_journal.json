@@ -15,6 +15,13 @@
       "when": 1796952107568,
       "tag": "0001_gcomp_slots",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796957463939,
+      "tag": "0002_guild_data",
+      "breakpoints": true
     }
   ]
 }

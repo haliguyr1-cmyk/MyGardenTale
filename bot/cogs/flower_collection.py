@@ -87,9 +87,8 @@ class MatchResult:
         self.flower_name: Optional[str] = None
         self.points: Optional[int] = None
         self.score: float = 0.0
-        # 'already_owned' | 'new_match' | 'recognized_untracked' | 'unmatched' | 'unreadable' | 'not_cultivated'
-        # 'recognized_untracked' = matched a GREENS placeholder entry: a
-        # known species name with no point value and no owner tracking yet.
+        # 'already_owned' | 'new_match' | 'unmatched' | 'unreadable' | 'not_cultivated'
+        # Greens (flowers without G-Comp points) are matched and saved like any other flower.
         self.status = "unreadable" if not raw_name else "unmatched"
 
 
@@ -612,11 +611,8 @@ class FlowerCollection(commands.Cog):
                     if row:
                         m.flower_id, m.flower_name, m.points = row[0], row[1], row[2]
                         m.score = score
-                        is_trackable = bool(row[4]) if len(row) > 4 else True
-                        if not is_trackable:
-                            m.status = "recognized_untracked"
-                        else:
-                            m.status = "already_owned" if m.flower_id in owned_ids else "new_match"
+                        # Greens (no G-Comp points) are tracked like every other flower.
+                        m.status = "already_owned" if m.flower_id in owned_ids else "new_match"
                     else:
                         # Primary reading didn't match anything at all — try
                         # a few alternate crops/contrast levels and see if
@@ -635,11 +631,7 @@ class FlowerCollection(commands.Cog):
                             if alt_row:
                                 m.flower_id, m.flower_name, m.points = alt_row[0], alt_row[1], alt_row[2]
                                 m.score = SECONDARY_OCR_SCORE
-                                is_trackable = bool(alt_row[4]) if len(alt_row) > 4 else True
-                                if not is_trackable:
-                                    m.status = "recognized_untracked"
-                                else:
-                                    m.status = "already_owned" if m.flower_id in owned_ids else "new_match"
+                                m.status = "already_owned" if m.flower_id in owned_ids else "new_match"
                                 break
                 results.append(m)
 
@@ -667,7 +659,6 @@ class FlowerCollection(commands.Cog):
                 f"**Summary — {total} screenshot(s) scanned (as {owner_name} / S{server_number}):**\n"
                 f"✅ {total_already} already credited to you · "
                 f"🆕 {len(all_new_matches)} new match(es) · "
-                f"🌱 {total_untracked} recognized but not point-tracked · "
                 f"❓ {len(all_unmatched)} not recognised"
                 + (f" · ⬛ {total_not_grown} not cultivated yet (skipped)" if total_not_grown else "")
             ),

@@ -1,10 +1,12 @@
 import ExcelJS from "exceljs";
-import type { ParsedFlower } from "@/db/schema";
-import { POINT_TIERS, tierOf } from "./names";
+import type { GuildData, ParsedFlower } from "@/db/schema";
+import { tierOf } from "./names";
+import { parseFlowerTable, parseGuildWorkbook } from "./guild-sheet";
 
 /**
- * Reads the guild's flower workbook (the old Google Sheet layout), the same rules as the bot's
- * flower_sheet_parser.py:
+ * Reads the guild's flower workbook. Two layouts:
+ *  - the current one: a "FLOWER LIST" table (COLOUR | VALUE | FLOWER | OWNERS), see guild-sheet.ts;
+ *  - the older one, the same rules as the bot's old flower_sheet_parser.py:
  *  - "FLOWER LIST …" tabs: column B, sections headed "FLOWER NO OWNER [30 GC PTS]" / "FLOWER + OWNER [30 GC PTS]".
  *    In an owner section a flower row is followed by "S<server>.<name>" rows; a blank row ends the flower.
  *  - "UNKNOWN PTS": header "FLOWER GC PTS UNKNOWN"; a "NO OWNER" line right under it starts a no-owner list.
@@ -37,6 +39,14 @@ export function parseWorkbookSheets(wb: ExcelJS.Workbook): ParsedFlower[] {
     const tab = ws.name.trim().toUpperCase();
     const last = ws.rowCount;
     if (tab.startsWith("FLOWER LIST")) {
+      const table = parseFlowerTable(ws);
+      if (table) {
+        for (const f of table) {
+          const into = get(f.name, f.points, f.trackable);
+          into.owners.push(...f.owners);
+        }
+        continue;
+      }
       let section: "no" | "own" | null = null, points: number | null = null, current: ParsedFlower | null = null;
       for (let r = 1; r <= last; r++) {
         const text = cellText(ws, r, 2);
@@ -77,92 +87,79 @@ export function parseWorkbookSheets(wb: ExcelJS.Workbook): ParsedFlower[] {
   return [...out.values()];
 }
 
-export async function parseWorkbook(data: ArrayBuffer | Buffer): Promise<ParsedFlower[]> {
+/** Flowers and (when the workbook has those tabs) guild data: roster, history, G-Comp weeks, former members. */
+export async function parseWorkbook(data: ArrayBuffer | Buffer): Promise<{ flowers: ParsedFlower[]; guild: GuildData | null }> {
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.load(data as ArrayBuffer);
-  return parseWorkbookSheets(wb);
+  return { flowers: parseWorkbookSheets(wb), guild: parseGuildWorkbook(wb) };
 }
 
 export type ExportFlower = {
-  name: string;
+  name: string; // as the sheet writes it ("Abutilon, Amethyst") when we know that spelling
   points: number | null;
   trackable: boolean;
   rarity: string | null;
   owners: { server: number; name: string }[];
 };
 
-/** Writes the same layout the parser reads, plus a plain "TABLE" tab for sorting and filtering. */
-export async function buildWorkbook(list: ExportFlower[]): Promise<Buffer> {
+export type ExportGuild = {
+  members: { role: string | null; contribution: number | null; server: number; name: string; level: number | null }[];
+  weeks: GuildData["weeks"];
+};
+
+const argb = (hex: string) => "FF" + hex.replace("#", "").toUpperCase();
+
+/**
+ * The guild sheet's own layout, so a download can be edited and uploaded again:
+ * FLOWER LIST (COLOUR | VALUE | FLOWER | OWNERS), MEMBERS (the roster) and COMP STATS (weekly results).
+ */
+export async function buildWorkbook(list: ExportFlower[], guild?: ExportGuild): Promise<Buffer> {
   const wb = new ExcelJS.Workbook();
   wb.creator = "My Garden Tale bot";
-  const byName = (a: ExportFlower, b: ExportFlower) => a.name.localeCompare(b.name);
-  const ownerLine = (o: { server: number; name: string }) => `S${o.server}.${o.name}`;
-  const bold = (ws: ExcelJS.Worksheet, row: number) => { ws.getRow(row).getCell(2).font = { bold: true }; };
-
-  for (const pts of POINT_TIERS) {
-    const tier = list.filter((f) => f.trackable && f.points === pts).sort(byName);
-    if (!tier.length) continue;
-    const ws = wb.addWorksheet(`FLOWER LIST ${pts}`);
-    ws.getColumn(2).width = 40;
-    let r = 1;
-    ws.getCell(r, 2).value = `FLOWER + OWNER [${pts} GC PTS]`; bold(ws, r++);
-    for (const f of tier.filter((x) => x.owners.length)) {
-      ws.getCell(r++, 2).value = f.name;
-      for (const o of f.owners) ws.getCell(r++, 2).value = ownerLine(o);
-      r++;
-    }
-    r++;
-    ws.getCell(r, 2).value = `FLOWER NO OWNER [${pts} GC PTS]`; bold(ws, r++);
-    for (const f of tier.filter((x) => !x.owners.length)) ws.getCell(r++, 2).value = f.name;
+  const ws = wb.addWorksheet("FLOWER LIST");
+  ws.columns = [
+    { header: "COLOUR", key: "colour", width: 9 },
+    { header: "VALUE", key: "value", width: 8 },
+    { header: "FLOWER", key: "flower", width: 34 },
+    { header: "OWNERS", key: "owners", width: 120 },
+  ];
+  ws.getRow(1).font = { bold: true };
+  ws.views = [{ state: "frozen", ySplit: 1 }];
+  for (const f of [...list].sort((a, b) => a.name.localeCompare(b.name))) {
+    const row = ws.addRow({
+      colour: f.trackable ? "" : "GREEN", value: f.points ?? "", flower: f.name,
+      owners: f.owners.map((o) => `S${o.server}.${o.name}`).join(", "),
+    });
+    const colour = f.trackable ? (f.points != null ? tierOf(f.points).color : null) : "#6F9A5F";
+    if (colour) row.getCell(1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: argb(colour) } };
   }
+  ws.autoFilter = { from: "A1", to: "D1" };
 
-  const unknown = list.filter((f) => f.trackable && (f.points == null || !POINT_TIERS.includes(f.points as 30))).sort(byName);
-  if (unknown.length) {
-    const ws = wb.addWorksheet("UNKNOWN PTS");
-    ws.getColumn(2).width = 40;
+  if (guild?.members.length) {
+    const m = wb.addWorksheet("MEMBERS");
+    m.columns = [
+      { header: "ROLE", key: "role", width: 8 }, { header: "TOTAL", key: "total", width: 10 },
+      { header: "MEMBER", key: "member", width: 26 }, { header: "LEV", key: "level", width: 6 },
+    ];
+    m.getRow(1).font = { bold: true };
+    for (const p of guild.members) m.addRow({ role: p.role ?? "", total: p.contribution ?? "", member: `S${p.server}.${p.name}`, level: p.level ?? "" });
+  }
+  if (guild?.weeks.length) {
+    const c = wb.addWorksheet("COMP STATS");
     let r = 1;
-    const owned = unknown.filter((x) => x.owners.length);
-    if (owned.length) {
-      ws.getCell(r, 2).value = "FLOWER GC PTS UNKNOWN"; bold(ws, r++);
-      for (const f of owned) {
-        ws.getCell(r++, 2).value = f.name;
-        for (const o of f.owners) ws.getCell(r++, 2).value = ownerLine(o);
+    const byWeek = new Map<string, GuildData["weeks"]>();
+    for (const w of guild.weeks) byWeek.set(w.week, [...(byWeek.get(w.week) ?? []), w]);
+    for (const [week, rows] of [...byWeek.entries()].sort()) {
+      const d = new Date(week + "T12:00:00Z");
+      c.getCell(r++, 2).value = d.toLocaleDateString("en-US", { month: "long", day: "2-digit", year: "numeric", timeZone: "UTC" });
+      ["RANK", "GUILD", "ID #", "LEVEL", "MEMBERS", "TOT PTS", "AVG PER"].forEach((h, i) => { c.getCell(r, i + 2).value = h; });
+      c.getRow(r++).font = { bold: true };
+      for (const w of rows.sort((a, b) => (a.rank ?? 99) - (b.rank ?? 99))) {
+        [w.rank, w.guild, w.guildCode, w.level, w.members, w.points, w.avgPoints].forEach((v, i) => { c.getCell(r, i + 2).value = v ?? ""; });
         r++;
       }
       r++;
     }
-    const none = unknown.filter((x) => !x.owners.length);
-    if (none.length) {
-      ws.getCell(r, 2).value = "FLOWER GC PTS UNKNOWN"; bold(ws, r++);
-      ws.getCell(r++, 2).value = "NO OWNER";
-      for (const f of none) ws.getCell(r++, 2).value = f.name;
-    }
   }
-
-  const greens = list.filter((f) => !f.trackable).sort(byName);
-  if (greens.length) {
-    const ws = wb.addWorksheet("GREENS");
-    ws.getColumn(1).width = 40;
-    greens.forEach((f, i) => { ws.getCell(i + 1, 1).value = f.name; });
-  }
-
-  const table = wb.addWorksheet("TABLE");
-  table.columns = [
-    { header: "Flower", key: "flower", width: 34 },
-    { header: "GC points", key: "points", width: 10 },
-    { header: "Tier", key: "tier", width: 14 },
-    { header: "Rarity", key: "rarity", width: 12 },
-    { header: "Server", key: "server", width: 8 },
-    { header: "Owner", key: "owner", width: 24 },
-  ];
-  table.getRow(1).font = { bold: true };
-  table.views = [{ state: "frozen", ySplit: 1 }];
-  for (const f of [...list].sort(byName)) {
-    const base = { flower: f.name, points: f.points ?? "", tier: f.trackable ? tierOf(f.points).label : "Green", rarity: f.rarity ?? "" };
-    if (!f.owners.length) table.addRow({ ...base, server: "", owner: "" });
-    for (const o of f.owners) table.addRow({ ...base, server: o.server, owner: o.name });
-  }
-  table.autoFilter = { from: "A1", to: "F1" };
-
   return Buffer.from(await wb.xlsx.writeBuffer());
 }

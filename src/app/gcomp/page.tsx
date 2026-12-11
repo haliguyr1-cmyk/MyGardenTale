@@ -8,6 +8,11 @@ import { Countdown } from "@/components/Countdown";
 
 export const metadata = { title: "G-Comp board" };
 
+/** Whether a cooldown hasn't ended yet (checked when the page is built on the server). */
+function stillCoolingDown(readyAt: string) {
+  return new Date(readyAt).getTime() > new Date().getTime();
+}
+
 /** The guild competition quest board, with who owns each flower to harvest. Members only. */
 export default async function GcompPage() {
   const viewer = await requireViewer();
@@ -43,7 +48,7 @@ export default async function GcompPage() {
           const f = s.kind === "harvest" ? findFlower(s.flowerId, s.target) : null;
           const members = f?.owners.filter((o) => o.isMember) ?? [];
           const state = s.state ?? (s.kind === "cooldown" ? "cooldown" : "available");
-          const ready = s.readyAt && new Date(s.readyAt).getTime() > Date.now() ? s.readyAt : null;
+          const ready = s.readyAt && stillCoolingDown(s.readyAt) ? s.readyAt : null;
           return (
             <li key={s.slot} className={`panel flex gap-3 p-3 ${s.gold ? "border-gold/70" : ""} ${state !== "available" ? "opacity-60" : ""}`}>
               <span className="w-7 shrink-0 text-right font-bold text-gold">{s.slot}.</span>

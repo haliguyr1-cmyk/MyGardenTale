@@ -9,6 +9,7 @@ import { requireAdmin, requireViewer } from "@/lib/session";
 import { getOrCreatePlayer, setOwner } from "@/lib/data";
 import { parseWorkbook } from "@/lib/excel";
 import { applyImport, type ImportMode } from "@/lib/import";
+import { applyGuild } from "@/lib/guild-import";
 import { syncFromWiki } from "@/lib/wiki";
 import { setSetting } from "@/lib/settings";
 
@@ -119,8 +120,8 @@ export async function uploadImport(formData: FormData) {
   } catch {
     redirect("/admin?error=badfile");
   }
-  if (!parsed.length) redirect("/admin?error=empty");
-  const [row] = await db.insert(t.imports).values({ filename: file.name, createdBy: v.session.discordId, parsed }).returning({ id: t.imports.id });
+  if (!parsed.flowers.length && !parsed.guild) redirect("/admin?error=empty");
+  const [row] = await db.insert(t.imports).values({ filename: file.name, createdBy: v.session.discordId, parsed: parsed.flowers, guild: parsed.guild }).returning({ id: t.imports.id });
   redirect(`/admin/import/${row.id}`);
 }
 
@@ -137,7 +138,8 @@ export async function finishImport(formData: FormData) {
   }
   if (mode !== "merge" && mode !== "replace") return;
   if (mode === "replace" && str(formData.get("confirm")) !== "REPLACE") redirect(`/admin/import/${id}?error=confirm`);
-  const summary = await applyImport(imp.parsed, mode);
+  const summary: Record<string, unknown> = imp.parsed.length ? await applyImport(imp.parsed, mode) : { flowers: 0, ownersAdded: 0, ownersRemoved: 0, newPlayers: 0 };
+  if (imp.guild) summary.guild = await applyGuild(imp.guild);
   await db.update(t.imports).set({ status: "applied", mode, summary }).where(eq(t.imports.id, id));
   refresh();
   redirect(`/admin?imported=${id}`);

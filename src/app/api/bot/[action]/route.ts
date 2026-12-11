@@ -9,6 +9,7 @@ import {
 import { exportWorkbook } from "@/lib/export";
 import { parseWorkbook } from "@/lib/excel";
 import { applyImport, planImport } from "@/lib/import";
+import { applyGuild, planGuild } from "@/lib/guild-import";
 import { getSetting, setSetting } from "@/lib/settings";
 import { syncFromWiki } from "@/lib/wiki";
 
@@ -146,11 +147,12 @@ export async function POST(req: NextRequest, ctx: RouteContext<"/api/bot/[action
       const data = Buffer.from(String(body.file ?? ""), "base64");
       let parsed;
       try { parsed = await parseWorkbook(data); } catch { return err("That file couldn't be read as an Excel workbook."); }
-      if (!parsed.length) return err("No flowers found: the workbook needs FLOWER LIST …, UNKNOWN PTS or GREENS tabs.");
-      const [row] = await db.insert(t.imports).values({ filename: String(body.filename ?? "upload.xlsx"), createdBy: discordId || null, parsed }).returning({ id: t.imports.id });
+      if (!parsed.flowers.length && !parsed.guild) return err("Nothing found: the workbook needs a FLOWER LIST tab (or CONTRIBUTION / HIST / COMP STATS / GONE).");
+      const [row] = await db.insert(t.imports).values({ filename: String(body.filename ?? "upload.xlsx"), createdBy: discordId || null, parsed: parsed.flowers, guild: parsed.guild }).returning({ id: t.imports.id });
       return Response.json({
         ok: true, id: row.id, url: `${siteUrl()}/admin/import/${row.id}`,
-        merge: await planImport(parsed, "merge"), replace: await planImport(parsed, "replace"),
+        merge: await planImport(parsed.flowers, "merge"), replace: await planImport(parsed.flowers, "replace"),
+        guild: parsed.guild ? await planGuild(parsed.guild) : null,
       });
     }
 
@@ -164,7 +166,8 @@ export async function POST(req: NextRequest, ctx: RouteContext<"/api/bot/[action
         await db.update(t.imports).set({ status: "discarded" }).where(eq(t.imports.id, id));
         return done();
       }
-      const summary = await applyImport(imp.parsed, mode);
+      const summary: Record<string, unknown> = imp.parsed.length ? await applyImport(imp.parsed, mode) : { flowers: 0, ownersAdded: 0, ownersRemoved: 0, newPlayers: 0 };
+      if (imp.guild) summary.guild = await applyGuild(imp.guild);
       await db.update(t.imports).set({ status: "applied", mode, summary }).where(eq(t.imports.id, id));
       return done({ summary });
     }

@@ -12,7 +12,7 @@ export const metadata = { title: "Admin" };
 const ERRORS: Record<string, string> = {
   nofile: "Choose an Excel file first.",
   badfile: "That file couldn't be read as an Excel workbook (.xlsx).",
-  empty: "No flowers found in that file. It needs the sheet's tabs: FLOWER LIST …, UNKNOWN PTS or GREENS.",
+  empty: "Nothing found in that file. It needs a FLOWER LIST tab (COLOUR | VALUE | FLOWER | OWNERS), or CONTRIBUTION / HIST / COMP STATS / GONE.",
   webhook: "That doesn't look like a Google Apps Script link (https://script.google.com/macros/s/…/exec).",
 };
 
@@ -36,6 +36,7 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
         <p className="panel border-moss/60 text-sm">
           ✅ Imported <b>{imported.filename}</b> ({imported.mode}): {String(imported.summary.flowers)} flowers, {String(imported.summary.ownersAdded)} owners added,
           {" "}{String(imported.summary.ownersRemoved)} removed, {String(imported.summary.newPlayers)} new players.
+          {imported.summary.guild ? <> Guild: {String((imported.summary.guild as Record<string, unknown>).members)} members, {String((imported.summary.guild as Record<string, unknown>).days)} daily entries, {String((imported.summary.guild as Record<string, unknown>).weeks)} G-Comp weeks.</> : null}
         </p>
       )}
 
@@ -57,8 +58,9 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
       <section className="panel space-y-3">
         <h2 className="h2">Flower sheet (Excel)</h2>
         <p className="text-sm text-muted">
-          Upload a workbook in the old sheet&apos;s layout (tabs <i>FLOWER LIST …</i>, <i>UNKNOWN PTS</i>, <i>GREENS</i>; owners as <i>S12.Name</i>).
-          You&apos;ll see a preview and choose <b>Merge</b> or <b>Replace</b> before anything changes.
+          Upload the guild sheet (.xlsx): <i>FLOWER LIST</i> (COLOUR | VALUE | FLOWER | OWNERS), plus <i>CONTRIBUTION</i>, <i>HIST …</i>,
+          <i>COMP STATS</i> and <i>GONE</i> if it has them. The older multi-tab flower layout works too.
+          You&apos;ll see a preview and choose <b>Merge</b> or <b>Replace</b> (flowers only) before anything changes.
         </p>
         <form action={uploadImport} className="flex flex-wrap items-center gap-2">
           <input type="file" name="file" accept=".xlsx,.xlsm" required className="text-sm" />

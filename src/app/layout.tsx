@@ -17,7 +17,7 @@ export const viewport: Viewport = { themeColor: "#1a1008", width: "device-width"
 const publicNav = [{ href: "/", label: "Flowers", icon: "🌸" }];
 const memberNav = [
   { href: "/", label: "Flowers", icon: "🌸" },
-  { href: "/players", label: "Players", icon: "👥" },
+  { href: "/guild", label: "Guild", icon: "👑" },
   { href: "/requests", label: "Requests", icon: "🙋" },
   { href: "/codes", label: "Codes", icon: "🎁" },
   { href: "/gcomp", label: "G-Comp", icon: "🏆" },
