@@ -23,6 +23,28 @@ def is_admin(user: discord.abc.User) -> bool:
 ADMIN_DENIED = "❌ Only the " + " / ".join(Config.ADMIN_ROLE_NAMES) + " can do that."
 
 
+def is_moderator(user: discord.abc.User) -> bool:
+    """Admins plus MOD_ROLE_NAMES (default "Moderator"): who may post G-Comp board screenshots."""
+    if is_admin(user):
+        return True
+    if not isinstance(user, discord.Member):
+        return False
+    wanted = {n.casefold() for n in Config.MOD_ROLE_NAMES}
+    return any(r.name.casefold() in wanted for r in user.roles)
+
+
+MOD_DENIED = "❌ Only the " + " / ".join(Config.ADMIN_ROLE_NAMES + Config.MOD_ROLE_NAMES) + " can do that."
+
+
+def mod_only():
+    """Slash-command check: admins and moderators (see is_moderator)."""
+    async def predicate(interaction: discord.Interaction) -> bool:
+        if is_moderator(interaction.user):
+            return True
+        raise NotAdmin(MOD_DENIED)
+    return app_commands.check(predicate)
+
+
 class NotAdmin(app_commands.CheckFailure):
     pass
 

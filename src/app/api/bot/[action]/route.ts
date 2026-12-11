@@ -10,7 +10,7 @@ import { exportWorkbook } from "@/lib/export";
 import { parseWorkbook } from "@/lib/excel";
 import { applyImport, planImport } from "@/lib/import";
 import { applyGuild, planGuild } from "@/lib/guild-import";
-import { getSetting, setSetting } from "@/lib/settings";
+import { setSetting } from "@/lib/settings";
 import { syncFromWiki } from "@/lib/wiki";
 
 export const maxDuration = 60;
@@ -88,7 +88,7 @@ export async function GET(req: NextRequest, ctx: RouteContext<"/api/bot/[action]
     }
 
     case "settings":
-      return Response.json({ gcompWebhook: await getSetting<string>("gcompWebhook"), siteUrl: siteUrl() });
+      return Response.json({ siteUrl: siteUrl() });
 
     case "export": {
       const buf = await exportWorkbook();
@@ -128,13 +128,6 @@ export async function POST(req: NextRequest, ctx: RouteContext<"/api/bot/[action
         }
       }
       return Response.json({ ok: true });
-    }
-
-    case "gcomp-webhook": {
-      const url = String(body.url ?? "").trim();
-      if (url && !/^https:\/\/script\.google(usercontent)?\.com\//.test(url)) return err("Not an Apps Script link");
-      await setSetting("gcompWebhook", url || null);
-      return done();
     }
 
     case "wiki-sync": {

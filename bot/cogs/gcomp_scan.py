@@ -8,7 +8,7 @@ and saves the board to the website's G-Comp page right away. Pictures it isn't s
 with the "Name the unknown cards" button: one card at a time, with suggestions limited to flowers worth
 the card's points. Every answer is remembered, so the next scan recognises that card by itself.
 
-  /gcomp_scan <screenshot> [more screenshots…]   anyone in the guild
+  /gcomp_scan <screenshot> [more screenshots…]   admins and moderators (MOD_ROLE_NAMES)
   /gcomp_learn_wiki                               (President/VP) learn every flower's wiki picture
 """
 import asyncio
@@ -24,7 +24,7 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
-from utils.admin import admin_only
+from utils.admin import MOD_DENIED, admin_only, is_moderator, mod_only
 from utils.art_match import ArtLibrary, confident
 from utils.site_api import SiteError, api, catalog
 
@@ -121,7 +121,7 @@ class ReviewView(discord.ui.View):
         p = self.current
         left = len(self.queue)
         if not p:
-            return discord.Embed(title="✅ All done", description=f"Thanks! {self.done} card(s) named. The website board is updated.", color=0x2ECC71)
+            return discord.Embed(title="✅ All done", description=f"Thanks! {self.done} card(s) named. The board on the website and in Discord is updated.", color=0x2ECC71)
         c = p.card
         pts = f"{c.points} pts" + (" (gold ×2)" if c.gold else "") if c.points else ("Ongoing" if c.state == "ongoing" else "")
         e = discord.Embed(title=f"Slot {p.slot} — what is this?", description=f"{pts}\n{left} card(s) left", color=0xC9A227)
@@ -166,9 +166,10 @@ class ReviewView(discord.ui.View):
                     name, flower_id = f["name"], f["id"]
             except SiteError:
                 pass
-        await self.cog.label_card(self.scan, p, name, flower_id, str(interaction.user.display_name))
-        self.done += 1
-        self.queue.pop(0)
+        named = await self.cog.label_card(self.scan, p, name, flower_id, str(interaction.user.display_name))
+        self.done += len(named)
+        # drop every card that just got named (the same picture elsewhere on the board)
+        self.queue = [q for q in self.queue if q.label is None]
         await self.show(interaction)
 
 
@@ -179,6 +180,9 @@ class ScanView(discord.ui.View):
 
     @discord.ui.button(label="Name the unknown cards", style=discord.ButtonStyle.primary, emoji="🌸")
     async def review(self, interaction: discord.Interaction, button: discord.ui.Button):
+        if not is_moderator(interaction.user):
+            await interaction.response.send_message(MOD_DENIED, ephemeral=True)
+            return
         if not [p for p in self.scan.pending if p.label is None]:
             await interaction.response.send_message("Every card is named already. Thank you!", ephemeral=True)
             return
@@ -255,23 +259,42 @@ class GcompScan(commands.Cog):
     async def save(self, scan: Scan, slots: Optional[list[int]] = None, replace: bool = False):
         slots = slots or sorted(scan.cards)
         await api.post("gcomp-board", {"by": scan.by, "replace": replace, "slots": [self._slot_payload(scan, s) for s in slots]})
+        # The board posted in Discord (/gcomp channel) follows every change.
+        board = self.bot.get_cog("GCompBoard") if self.bot else None
+        if board is not None:
+            asyncio.create_task(board.refresh_all())
 
-    async def label_card(self, scan: Scan, p: Pending, name: str, flower_id: Optional[int], by: str):
+    async def label_card(self, scan: Scan, p: Pending, name: str, flower_id: Optional[int], by: str) -> list[int]:
+        """Names one card, then every other card of this scan that is clearly the same picture.
+        Returns all the slots that got this name."""
         label = f"Harvest {name}" if flower_id else name
-        p.label = label
-        scan.labels[p.slot] = (label, flower_id)
         await asyncio.to_thread(library.add, p.card.art, name, flower_id, "gcomp")
+        named = []
+        for other in scan.pending:
+            if other.label is not None:
+                continue
+            if other is not p:
+                if other.card.points is not None and p.card.points is not None and other.card.base_points != p.card.base_points:
+                    continue
+                sugs = await asyncio.to_thread(library.suggest, other.card.art, None, 2)
+                if not (sugs and sugs[0][0] == name and confident(sugs)):
+                    continue
+            other.label = label
+            scan.labels[other.slot] = (label, flower_id)
+            named.append(other.slot)
         try:
-            await self.save(scan, [p.slot])
+            await self.save(scan, named)
         except SiteError as e:
-            logger.warning(f"gcomp_scan: couldn't save slot {p.slot}: {e}")
+            logger.warning(f"gcomp_scan: couldn't save slots {named}: {e}")
+        return named
 
     # ------------------------------------------------------------------ commands
-    @app_commands.command(name="gcomp_scan", description="Read the G-Comp board from Quest-tab screenshots (9 cards each)")
+    @app_commands.command(name="gcomp_scan", description="(Admins/moderators) Rebuild the G-Comp board from Quest-tab screenshots")
     @app_commands.describe(
         screenshot1="Quest tab screenshot", screenshot2="More screenshots (scroll 9 cards each time)",
         screenshot3="…", screenshot4="…", screenshot5="…", screenshot6="…", screenshot7="…", screenshot8="…",
     )
+    @mod_only()
     async def gcomp_scan(self, interaction: discord.Interaction, screenshot1: discord.Attachment,
                          screenshot2: Optional[discord.Attachment] = None, screenshot3: Optional[discord.Attachment] = None,
                          screenshot4: Optional[discord.Attachment] = None, screenshot5: Optional[discord.Attachment] = None,

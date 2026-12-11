@@ -15,8 +15,8 @@ bot/
     flower_search.py  /flower_search /flower_request /requests /request_done
     flower_collection.py  /flower_update_myflowers (gallery screenshots → local OCR → website)
     garden_tales.py   /code /codes /removecode /setcodechannel (Gemini reads code screenshots; codes live on the website)
-    gcomp_scan.py     /gcomp_scan: G-Comp board from Quest-tab screenshots → website; /gcomp_learn_wiki
-    gcomp_board.py    /gcomp … quest board from the Apps Script sheet (older way; also hands its webhook to the website)
+    gcomp_scan.py     /gcomp_scan (admins/moderators): G-Comp board from Quest-tab screenshots → website; /gcomp_learn_wiki
+    gcomp_board.py    /gcomp channel|post|layout|status: posts that board in a channel and keeps it updated
     banner_contest.py !bannercontest … !bannersubmit (local database)
     plant_game.py     plant game (local)        garden_oracle.py  /oracle        roles.py  /getinthevan /fairygodmother
   utils/

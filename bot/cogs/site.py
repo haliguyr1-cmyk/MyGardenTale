@@ -28,7 +28,7 @@ from discord import app_commands
 from discord.ext import commands, tasks
 
 from config import Config
-from utils.admin import admin_only, admin_roles_report, is_admin
+from utils.admin import admin_only, admin_roles_report, is_admin, is_moderator
 from utils.site_api import SiteError, api, catalog
 
 logger = logging.getLogger("gardentales.site")
@@ -248,13 +248,16 @@ class Site(commands.Cog):
             "`/request_done` close yours\n`/link` your in-game name · `/myflowers` · `/flower_update_myflowers` scan your gallery · `/unlink`"
         ), inline=False)
         e.add_field(name="Guild", value=(
-            "`/gcomp_scan` read the G-Comp board from Quest-tab screenshots · `/codes` active gift codes · `/code` post one from a screenshot · `/site`"
+            "`/codes` active gift codes · `/code` post one from a screenshot · `/site`"
         ), inline=False)
         e.add_field(name="Fun", value="`/oracle` ask the Garden Oracle · `/getinthevan` · `/fairygodmother` · plant game in its channel · `!bannersubmit` (DM) banner contest", inline=False)
+        if not admin and is_moderator(interaction.user):
+            e.add_field(name="Moderators", value="`/gcomp_scan` rebuild the G-Comp board from Quest-tab screenshots", inline=False)
         if admin:
             e.add_field(name="President / Vice President", value=(
                 "`/flower_import` Excel → preview → Merge/Replace · `/flower_export` Excel download · `/flower_wiki_sync`\n"
-                "`/gcomp_learn_wiki` · `/removecode` · `/setcodechannel` · `/gcomp webhook|channel|autorefresh|layout|status` · `!setplantchannel` · `!bannercontest`\n"
+                "`/gcomp_scan` G-Comp board from screenshots (moderators too) · `/gcomp channel|post|layout|status` · `/gcomp_learn_wiki`\n"
+                "`/removecode` · `/setcodechannel` · `!setplantchannel` · `!bannercontest`\n"
                 f"Website admin page: {site_link('/admin')}"
             ), inline=False)
         await interaction.response.send_message(embed=e, ephemeral=True)

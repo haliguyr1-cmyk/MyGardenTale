@@ -93,12 +93,12 @@ async def run():
 
     data = await api.get_bytes("export")
     wb = load_workbook(io.BytesIO(data))
-    results.append(ok("TABLE" in wb.sheetnames and "FLOWER LIST 30" in wb.sheetnames and "GREENS" in wb.sheetnames, f"export tabs: {wb.sheetnames}"))
-    col_b = [c.value for c in wb["FLOWER LIST 30"]["B"] if c.value]
-    results.append(ok("S12.Rosie" in col_b and "Peach Moon" in col_b, "export uses the sheet layout (names + S12.Owner)"))
-
-    s, b = await api.post("gcomp-webhook", {"url": "https://example.com/x"})
-    results.append(ok(s == 400, "G-Comp webhook must be an Apps Script link"))
+    flist = wb["FLOWER LIST"]
+    header = [c.value for c in flist[1]][:4]
+    results.append(ok(header == ["COLOUR", "VALUE", "FLOWER", "OWNERS"], f"export uses the guild sheet layout: {header}"))
+    rows = {r[2]: r for r in flist.iter_rows(min_row=2, values_only=True)}
+    peach = next((r for name, r in rows.items() if "Peach" in str(name)), None)
+    results.append(ok(peach is not None and "S12.Rosie" in str(peach[3]), "export lists owners as S12.Name"))
 
     os.environ["BOT_API_KEY"] = "wrong"
     await api.close()

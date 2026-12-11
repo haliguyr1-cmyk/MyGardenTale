@@ -11,7 +11,6 @@ import { parseWorkbook } from "@/lib/excel";
 import { applyImport, type ImportMode } from "@/lib/import";
 import { applyGuild } from "@/lib/guild-import";
 import { syncFromWiki } from "@/lib/wiki";
-import { setSetting } from "@/lib/settings";
 
 const str = (v: FormDataEntryValue | null) => String(v ?? "").trim();
 const int = (v: FormDataEntryValue | null) => {
@@ -143,14 +142,6 @@ export async function finishImport(formData: FormData) {
   await db.update(t.imports).set({ status: "applied", mode, summary }).where(eq(t.imports.id, id));
   refresh();
   redirect(`/admin?imported=${id}`);
-}
-
-export async function saveGcompWebhook(formData: FormData) {
-  await requireAdmin();
-  const url = str(formData.get("url"));
-  if (url && !/^https:\/\/script\.google(usercontent)?\.com\//.test(url)) redirect("/admin?error=webhook");
-  await setSetting("gcompWebhook", url || null);
-  refresh();
 }
 
 /** Fix a flower by hand: points, greens flag, or point a sheet-only flower at its wiki page name. */
