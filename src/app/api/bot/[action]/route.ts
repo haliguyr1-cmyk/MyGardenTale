@@ -1,0 +1,252 @@
+import { timingSafeEqual } from "node:crypto";
+import type { NextRequest } from "next/server";
+import { revalidatePath } from "next/cache";
+import { and, eq } from "drizzle-orm";
+import { db, t } from "@/db";
+import {
+  activeCodes, findFlower, flowerById, getOrCreatePlayer, getPlayer, nameCatalog, openRequests, setOwner,
+} from "@/lib/data";
+import { exportWorkbook } from "@/lib/export";
+import { parseWorkbook } from "@/lib/excel";
+import { applyImport, planImport } from "@/lib/import";
+import { getSetting, setSetting } from "@/lib/settings";
+import { syncFromWiki } from "@/lib/wiki";
+
+export const maxDuration = 60;
+
+/**
+ * API for the Python Discord bot: `Authorization: Bearer BOT_API_KEY`.
+ * The bot checks Discord roles (President / Vice President) itself and says so with `admin: true`;
+ * only it can see roles at command time.
+ */
+function authorized(req: NextRequest) {
+  const key = process.env.BOT_API_KEY;
+  const got = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ?? "";
+  if (!key || key.length < 16) return false;
+  const a = Buffer.from(got), b = Buffer.from(key);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+const siteUrl = () => (process.env.SITE_URL ?? "").replace(/\/$/, "");
+const err = (error: string, status = 400) => Response.json({ error }, { status });
+
+async function flowerOut(id: number) {
+  const f = await flowerById(id);
+  if (!f) return null;
+  return {
+    id: f.id, name: f.name, slug: f.slug, url: `${siteUrl()}/flowers/${f.slug}`, imageUrl: f.imageUrl,
+    points: f.points, trackable: f.trackable, rarity: f.rarity, seasons: f.seasons, price: f.price,
+    owners: f.owners.map((o) => ({ server: o.server, name: o.name, member: o.isMember, discordName: o.discordName })),
+  };
+}
+
+async function playerByDiscord(discordId: string) {
+  const [p] = await db.select().from(t.players).where(eq(t.players.discordId, discordId));
+  return p ?? null;
+}
+
+export async function GET(req: NextRequest, ctx: RouteContext<"/api/bot/[action]">) {
+  if (!authorized(req)) return err("unauthorized", 401);
+  const { action } = await ctx.params;
+  const q = req.nextUrl.searchParams;
+
+  switch (action) {
+    case "catalog":
+      return Response.json(await nameCatalog());
+
+    case "flower": {
+      const id = q.get("id") ? Number(q.get("id")) : await findFlower(q.get("name") ?? "");
+      return Response.json({ flower: id ? await flowerOut(id) : null });
+    }
+
+    case "me": {
+      const p = await playerByDiscord(q.get("discordId") ?? "");
+      if (!p) return Response.json({ player: null });
+      const full = (await getPlayer(p.id))!;
+      return Response.json({
+        player: { id: p.id, name: p.name, server: p.server, url: `${siteUrl()}/players/${p.id}` },
+        flowers: full.flowers.map((f) => ({ id: f.id, name: f.name, points: f.points })),
+      });
+    }
+
+    case "players": {
+      // Every owner name, for matching a Discord name against the sheet's owners (/link suggestions).
+      const rows = await db.select({ id: t.players.id, name: t.players.name, server: t.players.server, linked: t.players.discordId }).from(t.players);
+      return Response.json({ players: rows.map((r) => ({ ...r, linked: !!r.linked })) });
+    }
+
+    case "requests":
+      return Response.json({ requests: (await openRequests()).map((r) => ({ ...r, url: `${siteUrl()}/flowers/${r.slug}` })) });
+
+    case "codes":
+      return Response.json({ codes: await activeCodes() });
+
+    case "settings":
+      return Response.json({ gcompWebhook: await getSetting<string>("gcompWebhook"), siteUrl: siteUrl() });
+
+    case "export": {
+      const buf = await exportWorkbook();
+      return new Response(new Uint8Array(buf), { headers: { "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" } });
+    }
+  }
+  return err("unknown action", 404);
+}
+
+export async function POST(req: NextRequest, ctx: RouteContext<"/api/bot/[action]">) {
+  if (!authorized(req)) return err("unauthorized", 401);
+  const { action } = await ctx.params;
+  const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+  const done = (data: Record<string, unknown> = {}) => {
+    revalidatePath("/", "layout");
+    return Response.json({ ok: true, ...data });
+  };
+  const ids = (v: unknown) => (Array.isArray(v) ? v.map(String).filter((x) => /^\d+$/.test(x)) : []);
+  const isAdmin = body.admin === true;
+  const discordId = String(body.discordId ?? "");
+
+  switch (action) {
+    case "admin-roles": {
+      // Role ids of ADMIN_ROLE_NAMES (President, Vice President) and who holds them, kept current by the bot.
+      await setSetting("adminInfo", {
+        roleIds: ids(body.roleIds), userIds: ids(body.userIds),
+        roleNames: Array.isArray(body.roleNames) ? body.roleNames.map(String) : [],
+        missing: Array.isArray(body.missing) ? body.missing.map(String) : [], at: new Date().toISOString(),
+      });
+      // Everyone in the Discord server counts as a guild member on the Players page.
+      if (Array.isArray(body.memberIds)) {
+        const members = new Set(ids(body.memberIds));
+        const linked = await db.select({ id: t.players.id, discordId: t.players.discordId, isMember: t.players.isMember }).from(t.players);
+        for (const p of linked) {
+          const should = !!p.discordId && members.has(p.discordId);
+          if (should !== p.isMember) await db.update(t.players).set({ isMember: should }).where(eq(t.players.id, p.id));
+        }
+      }
+      return Response.json({ ok: true });
+    }
+
+    case "gcomp-webhook": {
+      const url = String(body.url ?? "").trim();
+      if (url && !/^https:\/\/script\.google(usercontent)?\.com\//.test(url)) return err("Not an Apps Script link");
+      await setSetting("gcompWebhook", url || null);
+      return done();
+    }
+
+    case "wiki-sync": {
+      if (!isAdmin) return err("admins only", 403);
+      return done({ result: await syncFromWiki({ dryRun: body.dryRun === true }) });
+    }
+
+    case "import": {
+      if (!isAdmin) return err("admins only", 403);
+      const data = Buffer.from(String(body.file ?? ""), "base64");
+      let parsed;
+      try { parsed = await parseWorkbook(data); } catch { return err("That file couldn't be read as an Excel workbook."); }
+      if (!parsed.length) return err("No flowers found: the workbook needs FLOWER LIST …, UNKNOWN PTS or GREENS tabs.");
+      const [row] = await db.insert(t.imports).values({ filename: String(body.filename ?? "upload.xlsx"), createdBy: discordId || null, parsed }).returning({ id: t.imports.id });
+      return Response.json({
+        ok: true, id: row.id, url: `${siteUrl()}/admin/import/${row.id}`,
+        merge: await planImport(parsed, "merge"), replace: await planImport(parsed, "replace"),
+      });
+    }
+
+    case "import-apply": {
+      if (!isAdmin) return err("admins only", 403);
+      const id = Number(body.id), mode = body.mode;
+      if (mode !== "merge" && mode !== "replace" && mode !== "discard") return err("mode must be merge, replace or discard");
+      const [imp] = await db.select().from(t.imports).where(and(eq(t.imports.id, id), eq(t.imports.status, "preview")));
+      if (!imp) return err("That upload was already used or discarded.", 404);
+      if (mode === "discard") {
+        await db.update(t.imports).set({ status: "discarded" }).where(eq(t.imports.id, id));
+        return done();
+      }
+      const summary = await applyImport(imp.parsed, mode);
+      await db.update(t.imports).set({ status: "applied", mode, summary }).where(eq(t.imports.id, id));
+      return done({ summary });
+    }
+
+    case "code-add": {
+      if (!isAdmin && body.trusted !== true) return err("admins only", 403);
+      const code = String(body.code ?? "").trim();
+      if (!code) return err("code missing");
+      const exp = body.expiresAt ? new Date(String(body.expiresAt)) : null;
+      const row = { code, rewards: body.rewards ? String(body.rewards) : null, expiresAt: exp && !isNaN(+exp) ? exp : null, postedBy: body.postedBy ? String(body.postedBy) : null };
+      await db.insert(t.codes).values(row).onConflictDoUpdate({ target: t.codes.code, set: row });
+      return done();
+    }
+
+    case "code-remove": {
+      if (!isAdmin) return err("admins only", 403);
+      const res = await db.delete(t.codes).where(eq(t.codes.code, String(body.code ?? "").trim())).returning({ id: t.codes.id });
+      return done({ removed: res.length });
+    }
+
+    case "missing-report": {
+      const names = (Array.isArray(body.names) ? body.names.map(String) : []).map((s) => s.trim()).filter(Boolean).slice(0, 50);
+      if (names.length) await db.insert(t.missingReports).values(names.map((rawName) => ({ rawName, reportedBy: discordId || null, reportedByName: String(body.name ?? "") || null })));
+      return Response.json({ ok: true, saved: names.length });
+    }
+  }
+
+  // Everything below acts for one Discord user.
+  if (!/^\d+$/.test(discordId)) return err("discordId missing");
+
+  switch (action) {
+    case "link": {
+      const server = Number(body.server), name = String(body.name ?? "").trim();
+      if (!Number.isInteger(server) || server < 1 || !name) return err("Give your server number and in-game name, e.g. server 12, name Rosie.");
+      const p = await getOrCreatePlayer(server, name);
+      if (p.discordId && p.discordId !== discordId) return err(`S${p.server}.${p.name} is already linked to another Discord account. Ask a President or Vice President.`, 409);
+      await db.update(t.players).set({ discordId: null }).where(eq(t.players.discordId, discordId));
+      await db.update(t.players).set({
+        discordId, isMember: true, discordName: body.discordName ? String(body.discordName) : null,
+        avatarUrl: body.avatarUrl ? String(body.avatarUrl) : null, updatedAt: new Date(),
+      }).where(eq(t.players.id, p.id));
+      const full = (await getPlayer(p.id))!;
+      return done({ player: { id: p.id, name: p.name, server: p.server }, flowers: full.flowers.length });
+    }
+
+    case "unlink": {
+      await db.update(t.players).set({ discordId: null }).where(eq(t.players.discordId, discordId));
+      return done();
+    }
+
+    case "own": {
+      // Add (or remove) flowers for the caller's linked player, or for any player when an admin names one.
+      let playerId: number | null = null;
+      if (isAdmin && body.server && body.player) playerId = (await getOrCreatePlayer(Number(body.server), String(body.player))).id;
+      else playerId = (await playerByDiscord(discordId))?.id ?? null;
+      if (!playerId) return err("Link your in-game name first with /link (or on the website's Me page).", 403);
+      const own = body.own !== false;
+      const flowerIds = (Array.isArray(body.flowerIds) ? body.flowerIds.map(Number) : []).filter(Number.isInteger);
+      for (const n of Array.isArray(body.names) ? body.names.map(String) : []) {
+        const id = await findFlower(n);
+        if (id) flowerIds.push(id);
+      }
+      for (const id of new Set(flowerIds)) await setOwner(id, playerId, own, String(body.source ?? "discord"));
+      return done({ count: new Set(flowerIds).size });
+    }
+
+    case "request": {
+      const flowerId = body.flowerId ? Number(body.flowerId) : await findFlower(String(body.name ?? ""));
+      const quantity = Number(body.quantity), delivery = String(body.delivery ?? "");
+      if (!flowerId) return err(`No flower found matching "${body.name}".`, 404);
+      if (!Number.isInteger(quantity) || quantity < 1 || quantity > 1000) return err("quantity must be 1 to 1000");
+      if (!["fields", "stalls", "either"].includes(delivery)) return err("delivery must be fields, stalls or either");
+      const p = await playerByDiscord(discordId);
+      const [row] = await db.insert(t.requests).values({
+        flowerId, quantity, delivery, note: body.note ? String(body.note).slice(0, 200) : null,
+        requesterDiscordId: discordId, requesterName: p ? `S${p.server}.${p.name}` : String(body.requesterName ?? "Member"),
+      }).returning({ id: t.requests.id });
+      return done({ id: row.id, flower: await flowerOut(flowerId) });
+    }
+
+    case "request-close": {
+      const id = Number(body.id);
+      const status = body.status === "filled" ? "filled" : "cancelled";
+      const where = isAdmin ? eq(t.requests.id, id) : and(eq(t.requests.id, id), eq(t.requests.requesterDiscordId, discordId));
+      const res = await db.update(t.requests).set({ status, closedAt: new Date() }).where(where).returning({ id: t.requests.id });
+      return res.length ? done() : err("Not your request (or already closed).", 404);
+    }
+  }
+  return err("unknown action", 404);
+}

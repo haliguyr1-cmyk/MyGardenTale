@@ -1,0 +1,61 @@
+@import "tailwindcss";
+@import "@fontsource/lora/400.css";
+@import "@fontsource/lora/600.css";
+@import "@fontsource/lora/400-italic.css";
+@import "@fontsource/cinzel-decorative/400.css";
+@import "@fontsource/cinzel-decorative/700.css";
+
+/* Garden Tale palette, carried over from the old MGT Queens site. */
+:root {
+  --background: #1a1008;
+  --foreground: #fdf6e9;
+  --card: #241810;
+  --line: #4a3524;
+  --accent: #d4748a;   /* bloom */
+  --gold: #c9a227;
+  --moss: #6f9a5f;
+  --parchment: #f0e6c8;
+  --muted: #b59b7a;
+  --font-lora: "Lora";
+  --font-cinzel: "Cinzel Decorative";
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-gold: var(--gold);
+  --color-moss: var(--moss);
+  --color-parchment: var(--parchment);
+  --color-muted: var(--muted);
+  --font-sans: var(--font-lora);
+  --font-display: var(--font-cinzel);
+}
+
+body {
+  background: var(--background);
+  background-image:
+    radial-gradient(ellipse at 20% 0%, rgba(74, 103, 65, 0.25) 0%, transparent 50%),
+    radial-gradient(ellipse at 85% 100%, rgba(212, 116, 138, 0.14) 0%, transparent 50%);
+  background-attachment: fixed;
+  color: var(--foreground);
+  font-family: var(--font-lora), Georgia, serif;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@layer components {
+  .display { font-family: var(--font-cinzel), Georgia, serif; }
+  .panel { @apply rounded-xl border border-line bg-card/90 p-4; }
+  .btn { @apply inline-flex items-center justify-center gap-1.5 rounded-lg bg-accent px-4 py-2 font-semibold text-black hover:brightness-110 active:brightness-95 disabled:opacity-50; }
+  .btn-gold { @apply inline-flex items-center justify-center gap-1.5 rounded-lg bg-gold px-4 py-2 font-semibold text-black hover:brightness-110 disabled:opacity-50; }
+  .btn-ghost { @apply inline-flex items-center justify-center gap-1.5 rounded-lg border border-line px-3 py-1.5 text-sm hover:bg-white/5 disabled:opacity-50; }
+  .btn-danger { @apply inline-flex items-center justify-center rounded-lg border border-red-400/50 px-3 py-1.5 text-sm text-red-200 hover:bg-red-500/10; }
+  .field { @apply w-full rounded-lg border border-line bg-black/30 px-3 py-2 outline-none focus:border-accent; }
+  .label { @apply mb-1 block text-xs font-medium uppercase tracking-wide text-muted; }
+  .chip { @apply inline-flex items-center gap-1 rounded-md border border-line bg-black/30 px-2 py-0.5 text-sm; }
+  .h1 { @apply font-display text-2xl text-gold; }
+  .h2 { @apply font-display text-lg text-parchment; }
+  .link { @apply text-accent underline-offset-2 hover:underline; }
+}
