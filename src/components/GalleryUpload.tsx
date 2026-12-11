@@ -3,7 +3,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 /** Shrinks a screenshot to at most 1080 px wide (the scanner's reference size) as a JPEG. */
-async function shrink(file: File): Promise<Blob> {
+export async function shrink(file: File): Promise<Blob> {
   const bitmap = await createImageBitmap(file);
   const scale = Math.min(1, 1080 / bitmap.width);
   const canvas = document.createElement("canvas");

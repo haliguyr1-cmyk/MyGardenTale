@@ -74,7 +74,8 @@ The old site is kept in `legacy/old-site.html` for reference; Firebase isn't use
 
 Admins (President, Vice President) and moderators (`MOD_ROLE_NAMES` in `bot\.env`, default "Moderator")
 rebuild the board from any phone: open G-Comp → **Quest**, take a screenshot, scroll down 9 cards, screenshot again
-(8 screenshots cover all 66 slots), and post them with `/gcomp_scan` in Discord.
+(8 screenshots cover all 66 slots), and post them with `/gcomp_scan` in Discord, or with **Post Quest-tab
+screenshots** on the website's G-Comp page (pick them all at once; the bot reads them within about 15 seconds).
 
 The bot reads every card's slot number, points, gold (double points), *Ongoing* and cooldown timers itself, and
 saves the board to the website's database. The website's G-Comp page shows it with each card's picture and, for
@@ -84,7 +85,8 @@ board in a channel, and it updates by itself after every scan.
 The game doesn't print flower names on the cards, so the bot recognises the pictures. The first time it sees a
 flower it asks: **Name the unknown cards** shows each picture with suggestions (only flowers worth the card's
 points), or lets you type the name or a quest such as "Purchase VIP shop items". Naming one card fills in every
-other copy of it on the board, and the bot remembers it for the next scans. `/gcomp_learn_wiki` (President/VP)
+other copy of it on the board, and the bot remembers it for the next scans. On the website, moderators see a
+name box under each unknown card that does the same. `/gcomp_learn_wiki` (President/VP)
 also teaches it every flower's wiki picture. The memory lives in `bot\data\art_refs.*` on the bot's PC.
 
 No Google Sheet or Android app is needed any more.

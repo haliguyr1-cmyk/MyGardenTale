@@ -15,6 +15,7 @@ bot/
     flower_search.py  /flower_search /flower_request /requests /request_done
     flower_collection.py  /flower_update_myflowers (gallery screenshots → local OCR → website)
     reboot.py         /bot-reboot: closes the bot; start-bot.bat updates from GitHub and starts it again
+    web_gcomp.py      reads G-Comp screenshots posted on the website and learns cards named there
     web_uploads.py    reads gallery screenshots members upload on the website's Me page (every 15 s, up to 10 per pass)
     garden_tales.py   /code /codes /removecode /setcodechannel (Gemini reads code screenshots; codes live on the website)
     gcomp_scan.py     /gcomp_scan (admins/moderators): G-Comp board from Quest-tab screenshots → website; /gcomp_learn_wiki

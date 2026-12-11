@@ -268,7 +268,7 @@ class Site(commands.Cog):
         ), inline=False)
         e.add_field(name="Fun", value="`/oracle` ask the Garden Oracle · `/getinthevan` · `/fairygodmother` · plant game in its channel · `!bannersubmit` (DM) banner contest", inline=False)
         if not admin and is_moderator(interaction.user):
-            e.add_field(name="Moderators", value="`/gcomp_scan` rebuild the G-Comp board from Quest-tab screenshots", inline=False)
+            e.add_field(name="Moderators", value=f"`/gcomp_scan` rebuild the G-Comp board from Quest-tab screenshots (or post them on {site_link('/gcomp')})", inline=False)
         if admin:
             e.add_field(name="President / Vice President", value=(
                 "`/flower_import` Excel → preview → Merge/Replace · `/flower_export` Excel download · `/flower_wiki_sync`\n"
