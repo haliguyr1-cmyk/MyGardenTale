@@ -126,6 +126,92 @@ def _cell_boxes(w: int, h: int) -> list[tuple[int, int, int, int]]:
     return boxes
 
 
+# ── Finding the cards on any screen shape ─────────────────────────────────
+# The fixed GRID above only fits 1080x2400-shaped screens. Other phones and tablets put the cards
+# elsewhere, so we look for them: the gallery background between cards is one cream colour, so
+# full-width cream lines are the gaps between card rows, and cream columns inside a row are the
+# gaps between cards. Sizes are in fractions of the image width, so any resolution works.
+_GAP_RGB = (245, 240, 222)
+_GAP_TOLERANCE = 16
+
+
+def _gap_runs(mask) -> list[tuple[int, int]]:
+    out, start = [], None
+    for i, v in enumerate(list(mask) + [False]):
+        if v and start is None:
+            start = i
+        elif not v and start is not None:
+            out.append((start, i))
+            start = None
+    return out
+
+
+def _between(gaps, lo: float, hi: float) -> list[tuple[int, int]]:
+    return [(a[1], b[0]) for a, b in zip(gaps, gaps[1:]) if lo <= b[0] - a[1] <= hi]
+
+
+def _grid_in(cream, left: int, right: int):
+    """Card rows and the 3 card columns inside the game area [left, right), or None."""
+    gw = right - left
+    row_frac = cream[:, left + int(gw * 0.06):right - int(gw * 0.06)].mean(axis=1)
+    rows = _between(_gap_runs(row_frac > 0.8), gw * 0.30, gw * 0.45)
+    for y0, y1 in rows:
+        inset = (y1 - y0) // 8
+        col_frac = cream[y0 + inset:y1 - inset, left:right].mean(axis=0)
+        found = _between(_gap_runs(col_frac > 0.8), gw * 0.22, gw * 0.34)
+        if len(found) == 3 and 1.15 <= (y1 - y0) / (found[0][1] - found[0][0]) <= 1.5:
+            return rows, [(x0 + left, x1 + left) for x0, x1 in found]
+    return None
+
+
+def find_cards(img: Image.Image) -> Optional[list[tuple[int, int, int, int]]]:
+    """The 9 card rectangles (left, top, right, bottom) in reading order, or None if the grid
+    isn't recognisable (then the calibrated GRID is used). Rows the screen leaves empty (last
+    page) are filled in at the same spacing."""
+    import numpy as np
+
+    a = np.asarray(img.convert("RGB")).astype(np.int16)
+    h, w, _ = a.shape
+    cream = np.abs(a - np.array(_GAP_RGB, dtype=np.int16)).max(axis=2) <= _GAP_TOLERANCE
+    found = _grid_in(cream, 0, w)
+    if not found:
+        # Tablets show the game with bars down the sides: look only between the bars.
+        cream_cols = np.where(cream.mean(axis=0) > 0.1)[0]
+        if len(cream_cols) >= w * 0.3:
+            found = _grid_in(cream, int(cream_cols[0]), int(cream_cols[-1]) + 1)
+    if not found:
+        return None
+    rows, cols = found
+    # Keep rows evenly spaced from the first card row; fill in missing ones.
+    card_h = rows[0][1] - rows[0][0]
+    pitch = rows[1][0] - rows[0][0] if len(rows) > 1 and rows[1][0] - rows[0][0] < card_h * 1.3 else round(card_h * 1.1)
+    tops = [rows[0][0] + i * pitch for i in range(3)]
+    if tops[-1] + card_h > h + card_h * 0.2:
+        return None
+    return [(x0, y, x1, y + card_h) for y in tops for x0, x1 in cols]
+
+
+# Where the name banner and the picture sit inside a found card, as fractions of the card's size
+# (from the same 1080x2400 screenshots the GRID was measured on; the banner crop runs a bit past
+# the card's bottom so a third text line isn't clipped).
+_BANNER_TOP, _BANNER_BOTTOM = 0.608, 1.345
+_ART_TOP, _ART_BOTTOM, _ART_SIDE = 0.087, 0.608, 0.065
+
+
+def _boxes_for(img: Image.Image) -> tuple[list, list]:
+    """(banner boxes, picture boxes) for the 9 cards, found on the screenshot or from the GRID."""
+    w, h = img.size
+    cards = find_cards(img)
+    if not cards:
+        return _cell_boxes(w, h), _art_boxes(w, h)
+    banners, arts = [], []
+    for x0, y0, x1, y1 in cards:
+        ch, cw = y1 - y0, x1 - x0
+        banners.append((x0, round(y0 + _BANNER_TOP * ch), x1, min(h, round(y0 + _BANNER_BOTTOM * ch))))
+        arts.append((round(x0 + _ART_SIDE * cw), round(y0 + _ART_TOP * ch), round(x1 - _ART_SIDE * cw), round(y0 + _ART_BOTTOM * ch)))
+    return banners, arts
+
+
 # ── OCR engine (lazy singleton — model load is expensive, do it once) ──────
 _engine = None
 _engine_lock = None
@@ -287,7 +373,8 @@ def _run_cards_sync(image_bytes: bytes) -> list[dict]:
     w, h = img.size
 
     cards: list[dict] = []
-    for box, art in zip(_cell_boxes(w, h), _art_boxes(w, h)):
+    banners, arts = _boxes_for(img)
+    for box, art in zip(banners, arts):
         state = card_state(img, art)
         name = None
         if state != "empty":
@@ -304,10 +391,8 @@ def _run_ocr_sync(image_bytes: bytes) -> list[Optional[str]]:
 
     if all(n is None for n in names):
         raise FlowerVisionError(
-            "Couldn't read anything in the expected card-grid area of this screenshot. "
-            "This usually means either the screenshot isn't the Flowers gallery tab, "
-            "or your device's screen layout doesn't match the calibrated grid — ping an "
-            "admin if this keeps happening on your screenshots specifically."
+            "Couldn't find any flower cards in this screenshot. It needs to be a screenshot of "
+            "Gallery → Flowers showing the cards. If it is and this keeps happening, ping an admin."
         )
 
     return names[:MAX_CARDS_PER_SCREENSHOT]
@@ -319,10 +404,8 @@ async def extract_flower_cards(image_bytes: bytes) -> list[dict]:
     cards = await asyncio.to_thread(_run_cards_sync, image_bytes)
     if all(c["name"] is None for c in cards):
         raise FlowerVisionError(
-            "Couldn't read anything in the expected card-grid area of this screenshot. "
-            "This usually means either the screenshot isn't the Flowers gallery tab, "
-            "or your device's screen layout doesn't match the calibrated grid — ping an "
-            "admin if this keeps happening on your screenshots specifically."
+            "Couldn't find any flower cards in this screenshot. It needs to be a screenshot of "
+            "Gallery → Flowers showing the cards. If it is and this keeps happening, ping an admin."
         )
     return cards
 
@@ -365,8 +448,7 @@ def _ocr_cell_alternates_sync(
 
     engine = _get_engine()
     img = _open_image_safe(image_bytes)
-    w, h = img.size
-    boxes = _cell_boxes(w, h)
+    boxes, _ = _boxes_for(img)
     if cell_index >= len(boxes):
         return []
 
