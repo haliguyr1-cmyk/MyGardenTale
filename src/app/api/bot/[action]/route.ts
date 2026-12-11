@@ -81,6 +81,11 @@ export async function GET(req: NextRequest, ctx: RouteContext<"/api/bot/[action]
     case "codes":
       return Response.json({ codes: await activeCodes() });
 
+    case "gcomp-board": {
+      const rows = await db.select().from(t.gcompSlots);
+      return Response.json({ slots: rows });
+    }
+
     case "settings":
       return Response.json({ gcompWebhook: await getSetting<string>("gcompWebhook"), siteUrl: siteUrl() });
 
@@ -182,6 +187,30 @@ export async function POST(req: NextRequest, ctx: RouteContext<"/api/bot/[action
       if (!isAdmin) return err("admins only", 403);
       const res = await db.delete(t.codes).where(eq(t.codes.code, String(body.code ?? "").trim())).returning({ id: t.codes.id });
       return done({ removed: res.length });
+    }
+
+    case "gcomp-board": {
+      // Slots read from Quest-tab screenshots. Only the slots sent change; `replace` clears the rest first.
+      const slots = Array.isArray(body.slots) ? (body.slots as Record<string, unknown>[]) : [];
+      const by = body.by ? String(body.by).slice(0, 80) : null;
+      const rows = slots.map((x) => {
+        const slot = Number(x.slot);
+        const mins = x.readyInMinutes == null ? null : Number(x.readyInMinutes);
+        return {
+          slot, label: x.label ? String(x.label).slice(0, 120) : null,
+          flowerId: Number.isInteger(Number(x.flowerId)) && x.flowerId != null ? Number(x.flowerId) : null,
+          state: ["available", "ongoing", "cooldown"].includes(String(x.state)) ? String(x.state) : "available",
+          points: x.points == null ? null : Number(x.points), gold: x.gold === true,
+          image: typeof x.image === "string" && x.image.startsWith("data:image/") && x.image.length < 40_000 ? x.image : null,
+          readyAt: mins != null && Number.isFinite(mins) ? new Date(Date.now() + mins * 60_000) : null,
+          updatedBy: by, updatedAt: new Date(),
+        };
+      }).filter((r) => Number.isInteger(r.slot) && r.slot >= 1 && r.slot <= 99);
+      if (body.replace === true) await db.delete(t.gcompSlots);
+      for (const r of rows) {
+        await db.insert(t.gcompSlots).values(r).onConflictDoUpdate({ target: t.gcompSlots.slot, set: r });
+      }
+      return done({ saved: rows.length });
     }
 
     case "missing-report": {

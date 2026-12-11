@@ -69,14 +69,30 @@ The old site is kept in `legacy/old-site.html` for reference; Firebase isn't use
    flower it really is and press Merge; its owners move over and the sheet spelling keeps working.
 4. Members link their in-game name: website **Me** page, or `/link server:12 name:Rosie` in Discord.
 
+## The G-Comp board from screenshots
+
+Anyone can update the board from any phone: open the G-Comp **Quest** tab, take a screenshot, scroll down 9 cards,
+screenshot again (8 screenshots cover all 66 slots), and post them with `/gcomp_scan` in Discord.
+The bot reads every card's slot number, points, gold (double points), *Ongoing* and cooldown timers itself, and
+saves the board to the website's G-Comp page with each card's picture. Harvest quests list the guild members who
+own that flower.
+
+The game doesn't print the flower names, so the bot recognises the pictures. The first time it sees a flower it
+asks: **Name the unknown cards** shows each picture with suggestions (only flowers worth the card's points), or
+lets you type the name, or a quest such as "Purchase VIP shop items". Every answer is remembered, so after a scan
+or two most of the board fills in by itself. `/gcomp_learn_wiki` (President/VP) also teaches it every flower's
+wiki picture, which helps the very first scans. The memory lives in `bot\data\art_refs.*` on the bot's PC.
+
+This replaces the Android overlay app; its Apps Script sheet still works as a fallback (`/gcomp webhook`).
+
 ## Discord commands (`/help` lists them too)
 
 | | |
 |---|---|
 | Flowers | `/flower_search`, `/flower_request`, `/requests`, `/request_done`, `/flower_update_myflowers` (screenshots), `/myflowers`, `/link`, `/unlink` |
-| Guild | `/codes`, `/code` (screenshot → Gemini reads it), `/gcomp post`, `/site` |
+| Guild | `/gcomp_scan` (Quest-tab screenshots → G-Comp board), `/codes`, `/code` (screenshot → Gemini reads it), `/site` |
 | Fun | `/oracle`, `/getinthevan`, `/fairygodmother`, the plant game, `!bannersubmit` (DM, banner contest) |
-| President / VP | `/flower_import`, `/flower_export`, `/flower_wiki_sync`, `/removecode`, `/setcodechannel`, `/gcomp webhook/channel/autorefresh/layout/status`, `/setplantchannel`, `!bannercontest …` |
+| President / VP | `/flower_import`, `/flower_export`, `/flower_wiki_sync`, `/gcomp_learn_wiki`, `/removecode`, `/setcodechannel`, `/gcomp webhook/channel/autorefresh/layout/status`, `/setplantchannel`, `!bannercontest …` |
 
 The old `!code`, `!codes` etc. still work. The banner contest stays on `!` commands because it uses images attached
 to messages and DMs.

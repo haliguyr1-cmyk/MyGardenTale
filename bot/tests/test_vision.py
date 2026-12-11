@@ -36,7 +36,31 @@ def test_tidy():
     assert _tidy("Blush Pink lace flower") == "Blush Pink lace flower"  # a real lowercase l stays
 
 
+
+
+
+def test_gcomp_rules():
+    from utils.art_match import confident
+    from utils.gcomp_vision import Card, _fix_sequence
+    from cogs.gcomp_scan import timer_minutes
+    # Slots on one screen run in order: the readable ones fix the rest, and misreads are outvoted.
+    cards = [Card(slot=s, state="available") for s in (None, None, 3, 4, None, 6, None, 8, None)]
+    _fix_sequence(cards)
+    assert [c.slot for c in cards] == list(range(1, 10))
+    cards = [Card(slot=s, state="available") for s in (55, 56, None, 58, 59, 60, 6, 63, 63)]
+    _fix_sequence(cards)
+    assert [c.slot for c in cards] == list(range(55, 64))
+    # Gold cards show double points.
+    assert Card(slot=30, state="available", points=46, gold=True).base_points == 23
+    assert timer_minutes("1h 10m 16s") == 71
+    # Auto-fill only for a close match that is clearly ahead (same card: 0.07-0.46, other flowers: 0.54+).
+    assert confident([("Jade Vase Spring", 1, 0.07), ("Other", 2, 0.5)])
+    assert not confident([("Pink Orchid", 1, 0.45), ("Other", 2, 0.5)])
+    assert not confident([("Far", 1, 0.7)])
+
+
 if __name__ == "__main__":
     test_card_states()
     test_tidy()
+    test_gcomp_rules()
     print("vision checks passed")

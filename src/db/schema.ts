@@ -96,6 +96,24 @@ export const codes = pgTable("codes", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+/**
+ * The G-Comp quest board read from Quest-tab screenshots (/gcomp_scan). One row per slot (1-66).
+ * label: "Harvest Peach Moon", or a quest typed by a member ("Purchase VIP shop items").
+ */
+export const gcompSlots = pgTable("gcomp_slots", {
+  slot: integer("slot").primaryKey(),
+  label: text("label"),
+  flowerId: integer("flower_id").references(() => flowers.id, { onDelete: "set null" }),
+  state: text("state").notNull().default("available"), // available | ongoing | cooldown
+  points: integer("points"), // as shown in game (gold cards show double)
+  gold: boolean("gold").notNull().default(false),
+  /** The card's picture from the screenshot (small JPEG data URL), shown until the quest is named. */
+  image: text("image"),
+  readyAt: timestamp("ready_at", { withTimezone: true }), // when a cooldown ends
+  updatedBy: text("updated_by"),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 /** Names a member scanned that matched no flower, for an admin to sort out. */
 export const missingReports = pgTable("missing_reports", {
   id: serial("id").primaryKey(),

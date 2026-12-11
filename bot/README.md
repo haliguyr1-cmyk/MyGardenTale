@@ -15,18 +15,21 @@ bot/
     flower_search.py  /flower_search /flower_request /requests /request_done
     flower_collection.py  /flower_update_myflowers (gallery screenshots → local OCR → website)
     garden_tales.py   /code /codes /removecode /setcodechannel (Gemini reads code screenshots; codes live on the website)
-    gcomp_board.py    /gcomp … quest board (also hands its webhook to the website's G-Comp page)
+    gcomp_scan.py     /gcomp_scan: G-Comp board from Quest-tab screenshots → website; /gcomp_learn_wiki
+    gcomp_board.py    /gcomp … quest board from the Apps Script sheet (older way; also hands its webhook to the website)
     banner_contest.py !bannercontest … !bannersubmit (local database)
     plant_game.py     plant game (local)        garden_oracle.py  /oracle        roles.py  /getinthevan /fairygodmother
   utils/
     site_api.py       the website's /api/bot endpoints + the cached flower name list
     admin.py          who is an admin (ADMIN_ROLE_NAMES, default President and Vice President)
     names.py          flower name matching (same rules as the website)
-    flower_vision.py  free local screenshot reader (RapidOCR, from requirements-screens.txt)
+    flower_vision.py  free local screenshot reader for the gallery (RapidOCR, from requirements-screens.txt)
+    gcomp_vision.py   reads Quest-tab screenshots: slots, points, gold, ongoing, cooldowns, card pictures
+    art_match.py      recognises flower pictures it has been taught (data/art_refs.*)
   database/           small local SQLite for the banner contest and plant game
   tests/              checks you can run on any computer (see below)
 ```
 
-Checks: `python tests/load_cogs.py .` loads every cog without connecting to Discord; `python tests/test_vision.py` checks the gallery reader's card states.
+Checks: `python tests/load_cogs.py .` loads every cog without connecting to Discord; `python tests/test_vision.py` checks the gallery reader's card states and the G-Comp reading rules.
 `python tests/e2e_site.py .` drives a running website (local or test) through the same calls the commands make;
 it needs `pip install openpyxl` and writes test data, so never point it at the real site.

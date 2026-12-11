@@ -121,6 +121,7 @@ class GardenTalesBot(commands.Bot):
             "cogs.garden_tales",
             "cogs.banner_contest",
             "cogs.gcomp_board",
+            "cogs.gcomp_scan",
         ]
 
         loaded, failed = 0, 0

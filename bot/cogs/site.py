@@ -248,13 +248,13 @@ class Site(commands.Cog):
             "`/request_done` close yours\n`/link` your in-game name · `/myflowers` · `/flower_update_myflowers` scan your gallery · `/unlink`"
         ), inline=False)
         e.add_field(name="Guild", value=(
-            "`/codes` active gift codes · `/code` post one from a screenshot · `/gcomp post` quest board · `/site`"
+            "`/gcomp_scan` read the G-Comp board from Quest-tab screenshots · `/codes` active gift codes · `/code` post one from a screenshot · `/site`"
         ), inline=False)
         e.add_field(name="Fun", value="`/oracle` ask the Garden Oracle · `/getinthevan` · `/fairygodmother` · plant game in its channel · `!bannersubmit` (DM) banner contest", inline=False)
         if admin:
             e.add_field(name="President / Vice President", value=(
                 "`/flower_import` Excel → preview → Merge/Replace · `/flower_export` Excel download · `/flower_wiki_sync`\n"
-                "`/removecode` · `/setcodechannel` · `/gcomp webhook|channel|autorefresh|layout|status` · `!setplantchannel` · `!bannercontest`\n"
+                "`/gcomp_learn_wiki` · `/removecode` · `/setcodechannel` · `/gcomp webhook|channel|autorefresh|layout|status` · `!setplantchannel` · `!bannercontest`\n"
                 f"Website admin page: {site_link('/admin')}"
             ), inline=False)
         await interaction.response.send_message(embed=e, ephemeral=True)

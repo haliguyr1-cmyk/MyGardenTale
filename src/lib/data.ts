@@ -106,7 +106,7 @@ export async function activeCodes() {
 
 /** Every name the bot should accept: current names plus aliases (old wiki names, sheet spellings). */
 export async function nameCatalog() {
-  const flowers = await db.select({ id: t.flowers.id, name: t.flowers.name, points: t.flowers.points, trackable: t.flowers.trackable }).from(t.flowers).orderBy(asc(t.flowers.name));
+  const flowers = await db.select({ id: t.flowers.id, name: t.flowers.name, points: t.flowers.points, trackable: t.flowers.trackable, imageUrl: t.flowers.imageUrl }).from(t.flowers).orderBy(asc(t.flowers.name));
   const aliases = await db.select({ name: t.flowerAliases.name, flowerId: t.flowerAliases.flowerId }).from(t.flowerAliases);
   return { flowers, aliases };
 }

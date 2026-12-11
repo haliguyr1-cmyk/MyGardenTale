@@ -1,4 +1,16 @@
-export type Slot = { slot: number; label: string; kind: "harvest" | "purchase" | "complete" | "cooldown" | "empty"; target: string | null };
+export type Slot = {
+  slot: number;
+  label: string;
+  kind: "harvest" | "purchase" | "complete" | "cooldown" | "empty";
+  target: string | null;
+  // From screenshots (/gcomp_scan); the Apps Script webhook doesn't give these.
+  flowerId?: number | null;
+  state?: "available" | "ongoing" | "cooldown";
+  points?: number | null;
+  gold?: boolean;
+  readyAt?: string | null;
+  image?: string | null;
+};
 
 const QUEST_KEYWORDS = ["Harvest", "Purchase", "Complete"];
 const CODE_TOKEN = /^(\d+\/\d+|\d+|[A-Za-z]\d+|→\d+)$/;

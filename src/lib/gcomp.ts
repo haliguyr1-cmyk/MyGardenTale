@@ -1,4 +1,6 @@
 import "server-only";
+import { asc } from "drizzle-orm";
+import { db, t } from "@/db";
 import { getSetting } from "./settings";
 import { parseQuest, type Slot } from "./gcomp-parse";
 
@@ -16,7 +18,30 @@ const slotNumber = (raw: unknown) => {
   return Number.isFinite(n) ? Math.trunc(n) : 0;
 };
 
-export async function fetchBoard(): Promise<{ slots: Slot[]; error?: string; configured: boolean }> {
+export type Board = { slots: Slot[]; error?: string; configured: boolean; source?: "screenshots" | "sheet"; updatedAt?: Date; updatedBy?: string | null };
+
+/** The board scanned from Quest-tab screenshots, if there is one (newest data wins over the sheet). */
+async function scannedBoard(): Promise<Board | null> {
+  const rows = await db.select().from(t.gcompSlots).orderBy(asc(t.gcompSlots.slot)).catch(() => []);
+  if (!rows.length) return null;
+  const newest = rows.reduce((a, b) => (a.updatedAt > b.updatedAt ? a : b));
+  return {
+    configured: true, source: "screenshots", updatedAt: newest.updatedAt, updatedBy: newest.updatedBy,
+    slots: rows.map((r) => {
+      const label = r.label ?? "Unknown quest";
+      const harvest = /^harvest\s+/i.test(label) || r.flowerId != null;
+      return {
+        slot: r.slot, label, kind: r.state === "cooldown" ? "cooldown" : harvest ? "harvest" : /^purchase/i.test(label) ? "purchase" : "complete",
+        target: harvest ? label.replace(/^harvest\s+/i, "") : null, flowerId: r.flowerId,
+        state: r.state as Slot["state"], points: r.points, gold: r.gold, readyAt: r.readyAt?.toISOString() ?? null, image: r.image,
+      } satisfies Slot;
+    }),
+  };
+}
+
+export async function fetchBoard(): Promise<Board> {
+  const scanned = await scannedBoard();
+  if (scanned) return scanned;
   const url = await getSetting<string>("gcompWebhook");
   if (!url) return { slots: [], configured: false };
   try {
@@ -30,7 +55,7 @@ export async function fetchBoard(): Promise<{ slots: Slot[]; error?: string; con
       if (!flower) return { slot, label: type === "cooldown" ? "Cooldown" : "(empty)", kind: type === "cooldown" ? "cooldown" : "empty", target: null } as Slot;
       return { slot, ...parseQuest(flower) };
     }).filter((s) => s.slot > 0).sort((a, b) => a.slot - b.slot);
-    return { slots, configured: true };
+    return { slots, configured: true, source: "sheet" };
   } catch (e) {
     return { slots: [], configured: true, error: `Couldn't read the board: ${e instanceof Error ? e.message : e}` };
   }
