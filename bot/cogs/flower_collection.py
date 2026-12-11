@@ -25,7 +25,7 @@ from discord import app_commands
 from discord.ext import commands
 
 from utils.flower_vision import (
-    extract_flower_names, extract_flower_name_alternates,
+    extract_flower_cards, extract_flower_name_alternates,
     FlowerVisionError, MAX_CARDS_PER_SCREENSHOT,
 )
 from utils.names import tokenize, canonical_key
@@ -87,7 +87,7 @@ class MatchResult:
         self.flower_name: Optional[str] = None
         self.points: Optional[int] = None
         self.score: float = 0.0
-        # 'already_owned' | 'new_match' | 'recognized_untracked' | 'unmatched' | 'unreadable'
+        # 'already_owned' | 'new_match' | 'recognized_untracked' | 'unmatched' | 'unreadable' | 'not_cultivated'
         # 'recognized_untracked' = matched a GREENS placeholder entry: a
         # known species name with no point value and no owner tracking yet.
         self.status = "unreadable" if not raw_name else "unmatched"
@@ -389,6 +389,8 @@ class FlowerCollection(commands.Cog):
             elif m.status == "new_match":
                 tier = f" ({m.points} pts)" if m.points is not None else ""
                 lines.append(f"`{i}.` 🆕 **{display_name(m.flower_name)}**{tier} — matched, not saved yet{verify_flag(m)}")
+            elif m.status == "not_cultivated":
+                lines.append(f"`{i}.` ⬛ ~~{display_name(m.flower_name) if m.flower_name else (m.raw_name or 'card')}~~ — not cultivated yet (skipped)")
             elif m.status == "recognized_untracked":
                 lines.append(
                     f"`{i}.` 🌱 **{display_name(m.flower_name)}** — recognized, but not point-tracked yet "
@@ -543,7 +545,7 @@ class FlowerCollection(commands.Cog):
         async def scan_one(idx: int, filename: str, image_bytes: bytes):
             async with sem:
                 try:
-                    names = await extract_flower_names(image_bytes)
+                    names = await extract_flower_cards(image_bytes)
                     error = None
                 except FlowerVisionError as e:
                     names, error = None, str(e)
@@ -578,6 +580,7 @@ class FlowerCollection(commands.Cog):
         seen_unmatched_names: set[str] = set()
         total_already = 0
         total_untracked = 0
+        total_not_grown = 0
         total = len(scan_results)
 
         for idx, raw_names, error in scan_results:
@@ -591,8 +594,19 @@ class FlowerCollection(commands.Cog):
                 continue
 
             results: list[MatchResult] = []
-            for card_idx, raw in enumerate((raw_names or [])[:MAX_CARDS_PER_SCREENSHOT]):
+            for card_idx, card in enumerate((raw_names or [])[:MAX_CARDS_PER_SCREENSHOT]):
+                if card["state"] == "empty":
+                    continue
+                raw = card["name"]
                 m = MatchResult(raw)
+                if card["state"] == "not_cultivated":
+                    # Greyed out in the gallery: you haven't grown it yet, so never offer to save it.
+                    m.status = "not_cultivated"
+                    row, _ = match_against_sheet(raw, sheet_index) if raw else (None, 0.0)
+                    if row:
+                        m.flower_id, m.flower_name, m.points = row[0], row[1], row[2]
+                    results.append(m)
+                    continue
                 if raw:
                     row, score = match_against_sheet(raw, sheet_index)
                     if row:
@@ -634,6 +648,8 @@ class FlowerCollection(commands.Cog):
                     total_already += 1
                 elif m.status == "recognized_untracked":
                     total_untracked += 1
+                elif m.status == "not_cultivated":
+                    total_not_grown += 1
                 elif m.status == "new_match":
                     if m.flower_id not in seen_new_ids:
                         seen_new_ids.add(m.flower_id)
@@ -653,6 +669,7 @@ class FlowerCollection(commands.Cog):
                 f"🆕 {len(all_new_matches)} new match(es) · "
                 f"🌱 {total_untracked} recognized but not point-tracked · "
                 f"❓ {len(all_unmatched)} not recognised"
+                + (f" · ⬛ {total_not_grown} not cultivated yet (skipped)" if total_not_grown else "")
             ),
             color=0x667eea,
         )

@@ -27,6 +27,6 @@ bot/
   tests/              checks you can run on any computer (see below)
 ```
 
-Checks: `python tests/load_cogs.py .` loads every cog without connecting to Discord.
+Checks: `python tests/load_cogs.py .` loads every cog without connecting to Discord; `python tests/test_vision.py` checks the gallery reader's card states.
 `python tests/e2e_site.py .` drives a running website (local or test) through the same calls the commands make;
 it needs `pip install openpyxl` and writes test data, so never point it at the real site.

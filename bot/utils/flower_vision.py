@@ -71,6 +71,16 @@ _UI_CHROME_DENYLIST = {
 }
 
 
+def _tidy(name: str) -> str:
+    """Fixes OCR slips seen on real gallery screenshots: a hyphen split across two lines
+    ("Forget-Me- Not", "Persimmon- red"), a zero read for a capital O ("0range"), and a lowercase
+    L read for the capital I of "Ivory"."""
+    name = re.sub(r"(\w)- (\w)", r"\1-\2", name)
+    name = re.sub(r"\b0(?=[a-z])", "O", name)
+    name = re.sub(r"\blvory\b", "Ivory", name)
+    return name
+
+
 class FlowerVisionError(Exception):
     pass
 
@@ -176,7 +186,10 @@ def _run_ocr_and_parse(engine, crop: Image.Image, min_confidence: Optional[float
     words = []
     for item in ordered:
         text = (item[1] or "").strip()
-        confidence = item[2] if len(item) > 2 else 1.0
+        try:
+            confidence = float(item[2]) if len(item) > 2 else 1.0  # rapidocr 1.2 returns it as text
+        except (TypeError, ValueError):
+            confidence = 0.0
         if not text:
             continue
         if min_confidence is not None and confidence < min_confidence:
@@ -194,7 +207,7 @@ def _run_ocr_and_parse(engine, crop: Image.Image, min_confidence: Optional[float
     if not words:
         return None
 
-    name = " ".join(words)
+    name = _tidy(" ".join(words))
     # Reject noise (stray single letters/icons picked up from blank/empty
     # grid slots) rather than reporting a bogus 1-2 char "name".
     if len(re.sub(r"[^A-Za-z]", "", name)) < 3:
@@ -236,20 +249,58 @@ def _ocr_cell(engine, img: Image.Image, box: tuple[int, int, int, int]) -> Optio
     return _run_ocr_and_parse(engine, boosted, min_confidence=_RETRY_MIN_CONFIDENCE)
 
 
-def _run_ocr_sync(image_bytes: bytes) -> list[Optional[str]]:
+# A flower you haven't grown yet shows greyed out ("Not cultivated"): the card art is much darker.
+# Measured on real 1080x2400 screenshots: owned cards average brightness 200-240, not-cultivated
+# ones 100-127, and an empty slot (last page) is near-white with almost no colour.
+_NOT_CULTIVATED_MAX_BRIGHTNESS = 160
+_EMPTY_MIN_BRIGHTNESS = 235
+_EMPTY_MAX_SATURATION = 40
+
+
+def _art_boxes(w: int, h: int) -> list[tuple[int, int, int, int]]:
+    """The picture part of each card (above the name banner), inset from the card edge."""
+    boxes = []
+    for row_start_frac in GRID.row_starts:
+        y0 = round(row_start_frac * h + 40 * h / 2400)
+        y1 = round((row_start_frac + GRID.card_h * GRID.banner_rel_top) * h)
+        for x0_frac, x1_frac in zip(GRID.col_starts, GRID.col_ends):
+            boxes.append((round(x0_frac * w + 20 * w / 1080), y0, round(x1_frac * w - 20 * w / 1080), y1))
+    return boxes
+
+
+def card_state(img: Image.Image, art_box: tuple[int, int, int, int]) -> str:
+    """'owned', 'not_cultivated' or 'empty' for one card, from the brightness and colour of its picture."""
+    from PIL import ImageStat
+
+    hsv = img.crop(art_box).convert("HSV")
+    sat, _, val = (ImageStat.Stat(hsv.getchannel(c)).mean[0] for c in ("S", "H", "V"))
+    if val >= _EMPTY_MIN_BRIGHTNESS and sat <= _EMPTY_MAX_SATURATION:
+        return "empty"
+    if val < _NOT_CULTIVATED_MAX_BRIGHTNESS:
+        return "not_cultivated"
+    return "owned"
+
+
+def _run_cards_sync(image_bytes: bytes) -> list[dict]:
     engine = _get_engine()
-    img = _open_image_safe(image_bytes)
+    img = _open_image_safe(image_bytes).convert("RGB")
     w, h = img.size
 
-    boxes = _cell_boxes(w, h)
-    names: list[Optional[str]] = []
-    for box in boxes:
-        try:
-            name = _ocr_cell(engine, img, box)
-        except Exception as e:
-            logger.warning(f"[flower_vision] OCR failed on cell {box}: {e}")
-            name = None
-        names.append(name)
+    cards: list[dict] = []
+    for box, art in zip(_cell_boxes(w, h), _art_boxes(w, h)):
+        state = card_state(img, art)
+        name = None
+        if state != "empty":
+            try:
+                name = _ocr_cell(engine, img, box)
+            except Exception as e:
+                logger.warning(f"[flower_vision] OCR failed on cell {box}: {e}")
+        cards.append({"name": name, "state": state})
+    return cards[:MAX_CARDS_PER_SCREENSHOT]
+
+
+def _run_ocr_sync(image_bytes: bytes) -> list[Optional[str]]:
+    names = [c["name"] for c in _run_cards_sync(image_bytes)]
 
     if all(n is None for n in names):
         raise FlowerVisionError(
@@ -260,6 +311,20 @@ def _run_ocr_sync(image_bytes: bytes) -> list[Optional[str]]:
         )
 
     return names[:MAX_CARDS_PER_SCREENSHOT]
+
+
+async def extract_flower_cards(image_bytes: bytes) -> list[dict]:
+    """Like extract_flower_names, but each card also says whether you own it:
+    [{"name": "Peach Moon" | None, "state": "owned" | "not_cultivated" | "empty"}, ...]."""
+    cards = await asyncio.to_thread(_run_cards_sync, image_bytes)
+    if all(c["name"] is None for c in cards):
+        raise FlowerVisionError(
+            "Couldn't read anything in the expected card-grid area of this screenshot. "
+            "This usually means either the screenshot isn't the Flowers gallery tab, "
+            "or your device's screen layout doesn't match the calibrated grid — ping an "
+            "admin if this keeps happening on your screenshots specifically."
+        )
+    return cards
 
 
 async def extract_flower_names(image_bytes: bytes) -> list[Optional[str]]:
