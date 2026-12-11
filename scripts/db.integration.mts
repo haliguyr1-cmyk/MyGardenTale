@@ -61,7 +61,7 @@ after(async () => {
 });
 
 before(async () => {
-  await db.execute(sql`truncate flowers, flower_aliases, players, flower_owners, requests, codes, missing_reports, imports, settings, gcomp_slots, member_days, member_snapshots, comp_weeks restart identity cascade`);
+  await db.execute(sql`truncate flowers, flower_aliases, players, flower_owners, requests, codes, missing_reports, imports, settings, gcomp_slots, member_days, member_snapshots, comp_weeks, uploads restart identity cascade`);
 });
 
 test("one-time sheet import, then the wiki sync links the sheet's names to wiki pages", async () => {

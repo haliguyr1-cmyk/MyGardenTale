@@ -1,8 +1,9 @@
 import { timingSafeEqual } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { revalidatePath } from "next/cache";
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq, lt, or } from "drizzle-orm";
 import { db, t } from "@/db";
+import type { ScanCard } from "@/db/schema";
 import {
   activeCodes, findFlower, flowerById, getOrCreatePlayer, getPlayer, nameCatalog, openRequests, setOwner,
 } from "@/lib/data";
@@ -81,6 +82,18 @@ export async function GET(req: NextRequest, ctx: RouteContext<"/api/bot/[action]
 
     case "codes":
       return Response.json({ codes: await activeCodes() });
+
+    case "next-upload": {
+      // The oldest waiting gallery screenshot (or one stuck "reading" for 10+ minutes), claimed for this bot.
+      const stale = new Date(Date.now() - 10 * 60_000);
+      const [u] = await db.select({ id: t.uploads.id }).from(t.uploads)
+        .where(or(eq(t.uploads.status, "pending"), and(eq(t.uploads.status, "reading"), lt(t.uploads.updatedAt, stale))))
+        .orderBy(asc(t.uploads.createdAt)).limit(1);
+      if (!u) return Response.json({ upload: null });
+      const [claimed] = await db.update(t.uploads).set({ status: "reading", updatedAt: new Date() })
+        .where(eq(t.uploads.id, u.id)).returning({ id: t.uploads.id, image: t.uploads.image });
+      return Response.json({ upload: claimed });
+    }
 
     case "gcomp-board": {
       const rows = await db.select().from(t.gcompSlots);
@@ -207,6 +220,16 @@ export async function POST(req: NextRequest, ctx: RouteContext<"/api/bot/[action
         await db.insert(t.gcompSlots).values(r).onConflictDoUpdate({ target: t.gcompSlots.slot, set: r });
       }
       return done({ saved: rows.length });
+    }
+
+    case "upload-result": {
+      const id = Number(body.id);
+      const cards = Array.isArray(body.cards) ? (body.cards as ScanCard[]).slice(0, 9) : null;
+      await db.update(t.uploads).set({
+        status: body.error || !cards ? "failed" : "done", result: cards ? { cards } : null,
+        error: body.error ? String(body.error).slice(0, 300) : null, image: null, updatedAt: new Date(),
+      }).where(eq(t.uploads.id, id));
+      return Response.json({ ok: true });
     }
 
     case "missing-report": {

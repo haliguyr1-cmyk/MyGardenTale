@@ -14,6 +14,7 @@ bot/
                       tells the website who the Presidents / Vice Presidents are
     flower_search.py  /flower_search /flower_request /requests /request_done
     flower_collection.py  /flower_update_myflowers (gallery screenshots → local OCR → website)
+    web_uploads.py    reads gallery screenshots members upload on the website's Me page (every 15 s, up to 10 per pass)
     garden_tales.py   /code /codes /removecode /setcodechannel (Gemini reads code screenshots; codes live on the website)
     gcomp_scan.py     /gcomp_scan (admins/moderators): G-Comp board from Quest-tab screenshots → website; /gcomp_learn_wiki
     gcomp_board.py    /gcomp channel|post|layout|status: posts that board in a channel and keeps it updated

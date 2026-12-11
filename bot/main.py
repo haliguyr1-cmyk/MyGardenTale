@@ -116,6 +116,7 @@ class GardenTalesBot(commands.Bot):
             "cogs.roles",
             "cogs.flower_search",
             "cogs.flower_collection",
+            "cogs.web_uploads",
             "cogs.plant_game",
             "cogs.garden_oracle",
             "cogs.garden_tales",

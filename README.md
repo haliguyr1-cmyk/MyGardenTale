@@ -20,7 +20,8 @@ and the bot's admin commands. The role names are a setting (`ADMIN_ROLE_NAMES`).
   A flower renamed on the wiki keeps its owners and requests, and its old name keeps working in searches and scans.
   New wiki flowers appear by themselves. If the wiki is down or redesigned the sync stops and changes nothing.
 - **G-Comp points and owners: this website.** Imported once from the old Google Sheet, then kept here.
-  Members add their own flowers (Me page or `/flower_update_myflowers` screenshots).
+  Members add their own flowers on the Me page: upload up to 20 gallery screenshots at once (the bot reads them and you tick what to keep), pick them by hand, or use `/flower_update_myflowers` in Discord.
+  Website uploads are read by the bot on your PC, so it needs to be running (with `requirements-screens.txt` installed); uploads wait until it is.
 - **Excel in and out:** Admin → *Upload and preview* (or `/flower_import`) reads a workbook in the old sheet's layout
   and shows what would change, then you pick **Merge** (adds only) or **Replace** (the file becomes the truth for owners
   and points; asks you to type REPLACE). *Download Excel* (or `/flower_export`) writes the same layout back, plus a

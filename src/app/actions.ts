@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 import { db, t } from "@/db";
 import { signIn, signOut } from "@/auth";
 import { requireAdmin, requireViewer } from "@/lib/session";
@@ -189,5 +189,30 @@ export async function unlinkPlayer(formData: FormData) {
   await requireAdmin();
   const id = int(formData.get("id"));
   if (id) await db.update(t.players).set({ discordId: null }).where(eq(t.players.id, id));
+  refresh();
+}
+
+/** Save the flowers ticked on the screenshot review (Me page) and close that batch of uploads. */
+export async function saveGalleryReview(formData: FormData) {
+  const v = await requireViewer();
+  if (!v.player) redirect("/me");
+  const ids = formData.getAll("flowerId").map(Number).filter(Number.isInteger);
+  for (const id of ids) await setOwner(id, v.player.id, true, "scan");
+  if (formData.get("report") === "1") {
+    const names = formData.getAll("unknown").map((x) => String(x).trim()).filter(Boolean).slice(0, 50);
+    if (names.length) await db.insert(t.missingReports).values(names.map((rawName) => ({ rawName, reportedBy: v.session.discordId, reportedByName: v.player!.name })));
+  }
+  await db.update(t.uploads).set({ status: "applied", updatedAt: new Date() })
+    .where(and(eq(t.uploads.playerId, v.player.id), inArray(t.uploads.status, ["done", "failed"])));
+  refresh();
+  redirect(`/me?saved=${ids.length}`);
+}
+
+/** Throw away the current batch of screenshots (waiting ones too). */
+export async function discardUploads() {
+  const v = await requireViewer();
+  if (!v.player) redirect("/me");
+  await db.update(t.uploads).set({ status: "discarded", image: null, updatedAt: new Date() })
+    .where(and(eq(t.uploads.playerId, v.player.id), inArray(t.uploads.status, ["pending", "reading", "done", "failed"])));
   refresh();
 }
