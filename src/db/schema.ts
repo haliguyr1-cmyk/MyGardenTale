@@ -150,6 +150,30 @@ export const gcompSlots = pgTable("gcomp_slots", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+/**
+ * Gallery screenshots uploaded on the Me page, waiting for the bot on the PC to read them (free local OCR).
+ * The picture is dropped once it has been read; `result` keeps what was found for the member to review.
+ */
+export const uploads = pgTable("uploads", {
+  id: serial("id").primaryKey(),
+  playerId: integer("player_id").notNull().references(() => players.id, { onDelete: "cascade" }),
+  status: text("status").notNull().default("pending"), // pending | reading | done | failed | applied | discarded
+  image: text("image"), // base64 JPEG, cleared after reading
+  result: jsonb("result").$type<{ cards: ScanCard[] }>(),
+  error: text("error"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("uploads_status_idx").on(t.status), index("uploads_player_idx").on(t.playerId)]);
+
+/** One card read from a gallery screenshot. */
+export type ScanCard = {
+  state: "owned" | "not_cultivated";
+  raw: string | null; // what the OCR read
+  flowerId: number | null; // the flower it matched, if any
+  name: string | null;
+  score: number; // 1 = exact, lower = a guess worth checking
+};
+
 /** Names a member scanned that matched no flower, for an admin to sort out. */
 export const missingReports = pgTable("missing_reports", {
   id: serial("id").primaryKey(),

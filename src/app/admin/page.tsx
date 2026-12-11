@@ -4,7 +4,7 @@ import { db, t } from "@/db";
 import { requireAdmin, envAdminIds, type AdminInfo } from "@/lib/session";
 import { getSetting } from "@/lib/settings";
 import { flowersNotOnWiki, type WikiSyncResult } from "@/lib/wiki";
-import { clearMissingReports, mergeFlowerInto, runWikiSync, saveGcompWebhook, uploadImport } from "@/app/actions";
+import { clearMissingReports, mergeFlowerInto, runWikiSync, uploadImport } from "@/app/actions";
 import { SubmitButton } from "@/components/SubmitButton";
 
 export const metadata = { title: "Admin" };
@@ -13,14 +13,13 @@ const ERRORS: Record<string, string> = {
   nofile: "Choose an Excel file first.",
   badfile: "That file couldn't be read as an Excel workbook (.xlsx).",
   empty: "Nothing found in that file. It needs a FLOWER LIST tab (COLOUR | VALUE | FLOWER | OWNERS), or CONTRIBUTION / HIST / COMP STATS / GONE.",
-  webhook: "That doesn't look like a Google Apps Script link (https://script.google.com/macros/s/…/exec).",
 };
 
 export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
   await requireAdmin();
   const sp = await searchParams;
-  const [sync, info, webhook, notOnWiki, reports, recent, wikiFlowers] = await Promise.all([
-    getSetting<WikiSyncResult>("wikiSync"), getSetting<AdminInfo>("adminInfo"), getSetting<string>("gcompWebhook"),
+  const [sync, info, notOnWiki, reports, recent, wikiFlowers] = await Promise.all([
+    getSetting<WikiSyncResult>("wikiSync"), getSetting<AdminInfo>("adminInfo"),
     flowersNotOnWiki(), db.select().from(t.missingReports).orderBy(desc(t.missingReports.createdAt)).limit(50),
     db.select().from(t.imports).orderBy(desc(t.imports.createdAt)).limit(5),
     db.select({ id: t.flowers.id, name: t.flowers.name }).from(t.flowers),
@@ -94,15 +93,6 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
             </li>
           ))}
         </ul>
-      </section>
-
-      <section className="panel space-y-3">
-        <h2 className="h2">G-Comp board</h2>
-        <form action={saveGcompWebhook} className="flex flex-wrap gap-2">
-          <input name="url" defaultValue={webhook ?? ""} placeholder="https://script.google.com/macros/s/…/exec" className="field min-w-72 flex-1 py-1.5" />
-          <button className="btn-ghost">Save</button>
-        </form>
-        <p className="text-xs text-muted">The same Apps Script link the Android scanner and <code>/gcomp webhook</code> use. Setting it in Discord updates it here too.</p>
       </section>
 
       <section className="panel space-y-3">

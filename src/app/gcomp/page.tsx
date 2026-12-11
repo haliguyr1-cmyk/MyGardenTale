@@ -34,14 +34,14 @@ export default async function GcompPage() {
         <div>
           <h1 className="h1">G-Comp Quest Board</h1>
           <p className="text-sm text-muted">
-            {board.source === "screenshots"
-              ? <>From Quest-tab screenshots{board.updatedBy ? ` by ${board.updatedBy}` : ""} ({board.updatedAt?.toLocaleString("en-CA")}). Post new ones with <code>/gcomp_scan</code> in Discord.</>
-              : <>Live from the quest tracker sheet. Or post Quest-tab screenshots with <code>/gcomp_scan</code> in Discord.</>}
+            {board.configured
+              ? <>From Quest-tab screenshots{board.updatedBy ? ` by ${board.updatedBy}` : ""} ({board.updatedAt?.toLocaleString("en-CA")}). Admins and moderators update it with <code>/gcomp_scan</code> in Discord.</>
+              : <>Rebuilt from Quest-tab screenshots that admins and moderators post with <code>/gcomp_scan</code> in Discord.</>}
           </p>
         </div>
         {board.slots.length > 0 && <p className="text-sm">{open} open quest{open === 1 ? "" : "s"}</p>}
       </div>
-      {!board.configured && <p className="panel text-sm">No board yet. Post your Quest-tab screenshots with <code>/gcomp_scan</code> in Discord{viewer.isAdmin ? <>, or connect the Apps Script sheet on the <Link href="/admin" className="link">Admin</Link> page</> : ""}.</p>}
+      {!board.configured && <p className="panel text-sm">No board yet. In the game open G-Comp → Quest, take a screenshot, scroll down 9 cards and repeat (8 screenshots cover all 66 slots), then post them with <code>/gcomp_scan</code> in Discord.</p>}
       {board.error && <p className="panel border-red-400/50 text-sm">{board.error}</p>}
       <ol className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
         {board.slots.map((s) => {

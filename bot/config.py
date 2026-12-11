@@ -29,6 +29,8 @@ class Config:
     ADMIN_ROLE_NAMES = _list("ADMIN_ROLE_NAMES", "President,Vice President")
     # ...plus these Discord user ids (optional), plus the server owner.
     ADMIN_DISCORD_IDS = set(_list("ADMIN_DISCORD_IDS"))
+    # Roles that may post G-Comp board screenshots (/gcomp_scan) besides the admins.
+    MOD_ROLE_NAMES = _list("MOD_ROLE_NAMES", "Moderator")
 
     # Your Discord server id: slash commands appear there instantly (optional; without it they
     # are registered globally, which can take up to an hour the first time).

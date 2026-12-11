@@ -1,56 +1,21 @@
 """
 cogs/gcomp_board.py
 
-Posts the Garden Tale guild competition quest board (the 66-slot board tracked
-in the GardenTaleQuestTracker Google Sheet) into a Discord channel, formatted
-as a numbered grid similar to ClanWarBot's results posts - a bold header line,
-a wide monospace table (left/center/right justified columns), and an italic
-footer with the slot count and timestamp.
+Posts the G-Comp quest board in a Discord channel as a numbered grid, and keeps it up to date.
 
 DATA SOURCE
 -----------
-Reads from the same Google Apps Script webhook already deployed for the
-Android scanning tool (quest_board_script.gs). That script now has a doGet()
-handler alongside its existing doPost() - same deployed URL, a GET request
-returns the current Board tab as JSON. No separate Google API credentials
-needed here; if you can already submit scans from the Android app, this cog
-can already read from the same URL.
+The board admins and moderators read from Quest-tab screenshots with /gcomp_scan (cogs/gcomp_scan.py),
+stored on the website (its G-Comp page shows the same board). After every scan, and every time a card
+is named, the posted messages are edited in place, so the channel always shows the latest board.
+(It used to read a Google Apps Script sheet fed by an Android overlay app; that's no longer needed.)
 
-IMPORTANT: the URL must be the Apps Script *deployment* URL, i.e.
-    https://script.google.com/macros/s/AKfyc.../exec
-and that deployment has to actually contain the doGet() code - editing the
-.gs file alone does not update a live /exec URL, you have to redeploy
-("Manage deployments" -> pencil icon -> Version: New version -> Deploy).
-
-SETUP (per Discord server)
----------------------------
-1. /gcomp webhook <url>   - paste the same Apps Script /exec URL the Android
-                            app uses (needs Manage Server permission)
-2. /gcomp channel <#chan> - pick which channel the board gets posted in
-3. /gcomp post            - post it immediately
-4. /gcomp autorefresh <minutes> - optional: 0 disables (default), any other
-                            number re-posts automatically on that cadence,
-                            editing the existing messages rather than
-                            spamming new ones each time
-5. /gcomp layout <columns> <rows> - optional: rows defaults to 0 (auto-fit -
-                            pack as many rows into one message as will fit,
-                            only splitting into more messages when the text
-                            genuinely can't fit in one). Pass a positive
-                            number of rows instead to cap it explicitly.
-
-Extra diagnostics:
-   /gcomp status  - show the current config and what the webhook returns
-
-ADDING THIS COG TO THE BOT
----------------------------
-Add "cogs.gcomp_board" to the `cogs` list in GardenTalesBot.load_cogs()
-in main.py.
-
-SETTINGS STORAGE
------------------
-Self-contained: settings live in data/gcomp_settings.json (created
-automatically), keyed by guild ID. This intentionally doesn't touch the
-bot's existing database, so it drops in without needing any schema changes.
+SETUP (per Discord server, President / Vice President)
+------------------------------------------------------
+1. /gcomp channel <#chan>  - where the board is posted
+2. /gcomp post             - post it now (afterwards it updates by itself)
+3. /gcomp layout <columns> <rows> - optional; rows 0 = fit as much as possible per message
+4. /gcomp status           - show the setup and the latest scan
 """
 
 import asyncio
@@ -65,13 +30,14 @@ import discord
 from discord import app_commands
 from discord.ext import commands, tasks
 
+from config import Config
 from utils.admin import admin_only
 from utils.site_api import SiteError, api
 
 logger = logging.getLogger("gardentales")
 
 SETTINGS_PATH = "data/gcomp_settings.json"
-DEFAULT_COLUMNS = 6
+DEFAULT_COLUMNS = 2
 # 0 = "auto": don't cap rows per message at all, just pack as many as fit
 # before the character-length wrap in _build_pages kicks in. A specific
 # positive number is an explicit user-set cap from /gcomp layout.
@@ -86,7 +52,7 @@ HEADER_TEXT = "\U0001F33A **Garden Tale Guild Quest Board** \U0001F33A"
 
 
 class BoardFetchError(RuntimeError):
-    """Raised when the webhook can't be read or doesn't look like our board."""
+    """Raised when the board can't be read from the website."""
 
 
 # ----------------------------------------------------------------------
@@ -116,7 +82,6 @@ def _save_all_settings(data: dict) -> None:
 
 def _default_guild_settings() -> dict:
     return {
-        "webhook_url": None,
         "channel_id": None,
         "message_ids": [],
         "columns": DEFAULT_COLUMNS,
@@ -232,6 +197,18 @@ def _slot_label(slot: dict) -> str:
     5 items from the VIP Shop". Rows with no recognizable quest keyword
     (just a timer and tracking codes) read as "Cooldown".
     """
+    if "label" in slot:
+        # A slot from the website (read from screenshots).
+        state = slot.get("state") or "available"
+        if state == "cooldown":
+            return "Cooldown"
+        label = str(slot.get("label") or "").replace("Harvest ", "", 1)
+        if label in ("", "Unknown quest"):
+            label = "?"
+        if state == "ongoing":
+            return "taken" if label == "?" else f"{label} - taken"
+        pts = slot.get("points")
+        return f"{label} {pts}{'*' if slot.get('gold') else ''}" if pts else label
     flower = str(slot.get("flower") or "").strip()
     slot_type = str(slot.get("type") or "").strip()
     if slot_type.lower() == "cooldown" and not flower:
@@ -350,7 +327,8 @@ def _wrap_lines(lines: list) -> list:
 def _compose_messages(tables: list, slot_count: int, timestamp: str) -> list:
     """Wrap the raw table code-blocks with a bold header (on the first
     message) and an italic footer (on the last)."""
-    footer = f"_{slot_count} slot(s) \u2022 updated {timestamp}_"
+    site = f" \u2022 {Config.SITE_URL}/gcomp" if Config.SITE_URL else ""
+    footer = f"_{slot_count} slot(s) \u2022 updated {timestamp} \u2022 ? = not named yet, * = gold (double points){site}_"
     if not tables:
         tables = ["```\n(no slots found)\n```"]
 
@@ -371,6 +349,7 @@ class GCompBoard(commands.Cog):
         self.bot = bot
         self._settings = _load_all_settings()
         self._session: aiohttp.ClientSession | None = None
+        self._updated = ""
         self._lock = asyncio.Lock()  # one post/edit pass at a time
         self.autorefresh_loop.start()
 
@@ -408,43 +387,17 @@ class GCompBoard(commands.Cog):
     # ------------------------------------------------------------------
     # Fetch
     # ------------------------------------------------------------------
-    async def _fetch_slots(self, webhook_url: str) -> list:
-        session = await self._get_session()
+    async def _fetch_slots(self) -> list:
+        """The board from the website (latest /gcomp_scan)."""
         try:
-            async with session.get(webhook_url) as resp:
-                text = await resp.text()
-                status = resp.status
-        except asyncio.TimeoutError:
-            raise BoardFetchError("The webhook took longer than 30s to respond.")
-        except aiohttp.ClientError as e:
-            raise BoardFetchError(f"Couldn't reach the webhook: {e}")
-
-        if status != 200:
-            raise BoardFetchError(f"Webhook returned HTTP {status}: {text[:200]}")
-
-        stripped = text.lstrip()
-        if stripped[:1] in ("<",):
-            raise BoardFetchError(
-                "That URL returned an HTML page, not JSON. Make sure the Apps Script "
-                "deployment actually contains the doGet() handler (redeploy with "
-                "'New version' after editing the .gs file - saving alone doesn't "
-                "update the live /exec URL), and that it's set to "
-                "'Execute as: Me' + 'Who has access: Anyone'."
-            )
-
-        try:
-            data = json.loads(text)
-        except json.JSONDecodeError:
-            raise BoardFetchError(
-                f"Webhook didn't return JSON. Raw response: {text[:200]}"
-            )
-
-        if not isinstance(data, dict):
-            raise BoardFetchError("Webhook returned JSON, but not the expected object.")
-        if data.get("status") != "ok":
-            raise BoardFetchError(f"Sheet script error: {data.get('message', 'unknown')}")
-
-        return data.get("slots", []) or []
+            data = await api.get("gcomp-board")
+        except SiteError as e:
+            raise BoardFetchError(str(e))
+        rows = data.get("slots", []) or []
+        if not rows:
+            raise BoardFetchError("No board yet: post Quest-tab screenshots with /gcomp_scan.")
+        self._updated = max((r.get("updatedAt") or "" for r in rows), default="")
+        return rows
 
     # ------------------------------------------------------------------
     # Post / update
@@ -452,8 +405,6 @@ class GCompBoard(commands.Cog):
     async def _post_or_update(self, guild: discord.Guild) -> str:
         settings = self._get_settings(guild.id)
 
-        if not settings["webhook_url"]:
-            return "No webhook URL configured yet - run `/gcomp webhook <url>` first."
         if not settings["channel_id"]:
             return "No channel configured yet - run `/gcomp channel <#channel>` first."
 
@@ -470,7 +421,7 @@ class GCompBoard(commands.Cog):
             )
 
         try:
-            slots = await self._fetch_slots(settings["webhook_url"])
+            slots = await self._fetch_slots()
         except BoardFetchError as e:
             logger.warning(f"gcomp_board: fetch failed for guild {guild.id}: {e}")
             return f"Couldn't fetch the board: {e}"
@@ -540,39 +491,6 @@ class GCompBoard(commands.Cog):
     )
 
     @gcomp.command(
-        name="webhook",
-        description="Set the Google Apps Script webhook URL to read the board from",
-    )
-    @admin_only()
-    async def set_webhook(self, interaction: discord.Interaction, url: str):
-        url = url.strip()
-        if not url.startswith("http"):
-            await interaction.response.send_message(
-                "That doesn't look like a URL.", ephemeral=True
-            )
-            return
-
-        settings = self._get_settings(interaction.guild_id)
-        settings["webhook_url"] = url
-        self._save()
-        # The website's G-Comp page reads the same board.
-        try:
-            await api.post("gcomp-webhook", {"url": url})
-        except SiteError as e:
-            logger.warning(f"gcomp_board: couldn't send the webhook to the website: {e}")
-
-        warning = ""
-        if not url.endswith("/exec"):
-            warning = (
-                "\n\nHeads up: Apps Script deployment URLs normally end in `/exec`. "
-                "If you pasted a Sheets or Drive link, `/gcomp post` will fail with "
-                "an HTML response instead of JSON."
-            )
-        await interaction.response.send_message(
-            "Webhook URL saved." + warning, ephemeral=True
-        )
-
-    @gcomp.command(
         name="channel", description="Set which channel the quest board gets posted in"
     )
     @admin_only()
@@ -604,18 +522,15 @@ class GCompBoard(commands.Cog):
         await interaction.followup.send(result, ephemeral=True)
 
     @gcomp.command(
-        name="status", description="Show the current config and test the webhook"
+        name="status", description="Show the board setup and the latest scan"
     )
     @admin_only()
     async def status(self, interaction: discord.Interaction):
         await interaction.response.defer(ephemeral=True, thinking=True)
         settings = self._get_settings(interaction.guild_id)
 
-        url = settings["webhook_url"]
         channel_id = settings["channel_id"]
         lines = [
-            f"**Webhook:** {'set' if url else '*not set*'}"
-            + (f" (`...{url[-24:]}`)" if url else ""),
             f"**Channel:** {f'<#{channel_id}>' if channel_id else '*not set*'}",
             f"**Layout:** {settings['columns']} col x "
             + (
@@ -632,16 +547,11 @@ class GCompBoard(commands.Cog):
             f"**Tracked messages:** {len(settings.get('message_ids', []))}",
         ]
 
-        if url:
-            try:
-                slots = await self._fetch_slots(url)
-                good = _usable_slots(slots)
-                lines.append(
-                    f"**Webhook test:** OK - {len(good)} usable slot(s), "
-                    f"{len(slots) - len(good)} blank/invalid row(s)."
-                )
-            except Exception as e:
-                lines.append(f"**Webhook test:** FAILED - {e}")
+        try:
+            slots = await self._fetch_slots()
+            lines.append(f"**Latest scan:** {len(_usable_slots(slots))} slot(s), updated {self._updated[:16].replace('T', ' ')} UTC")
+        except Exception as e:
+            lines.append(f"**Latest scan:** {e}")
 
         await interaction.followup.send("\n".join(lines), ephemeral=True)
 
@@ -748,20 +658,19 @@ class GCompBoard(commands.Cog):
     async def before_autorefresh_loop(self):
         await self.bot.wait_until_ready()
 
-    @commands.Cog.listener()
-    async def on_ready(self):
-        """Hand an already-configured webhook to the website once, so its G-Comp page works too."""
-        if getattr(self, "_sent_to_site", False):
-            return
-        self._sent_to_site = True
-        for settings in self._settings.values():
-            url = settings.get("webhook_url")
-            if url:
-                try:
-                    await api.post("gcomp-webhook", {"url": url})
-                except SiteError as e:
-                    logger.warning(f"gcomp_board: couldn't send the webhook to the website: {e}")
-                break
+    async def refresh_all(self) -> None:
+        """Re-draw the posted board everywhere it has been posted (called after each scan / named card)."""
+        for guild_id_str, settings in list(self._settings.items()):
+            if not settings.get("channel_id") or not settings.get("message_ids"):
+                continue
+            guild = self.bot.get_guild(int(guild_id_str))
+            if guild is None:
+                continue
+            try:
+                async with self._lock:
+                    await self._post_or_update(guild)
+            except Exception as e:
+                logger.warning(f"gcomp_board: refresh after scan failed for guild {guild_id_str}: {e}")
 
 
 async def setup(bot: commands.Bot):
