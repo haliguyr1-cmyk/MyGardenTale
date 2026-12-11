@@ -5,9 +5,9 @@ import { redirect } from "next/navigation";
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import { db, t } from "@/db";
 import { signIn, signOut } from "@/auth";
-import { requireAdmin, requireViewer } from "@/lib/session";
+import { requireAdmin, requireMod, requireViewer } from "@/lib/session";
 import { addExtraAdmin, removeExtraAdmin } from "@/lib/admins";
-import { getOrCreatePlayer, setOwner } from "@/lib/data";
+import { findFlower, getOrCreatePlayer, setOwner } from "@/lib/data";
 import { parseWorkbook } from "@/lib/excel";
 import { applyImport, type ImportMode } from "@/lib/import";
 import { applyGuild } from "@/lib/guild-import";
@@ -229,5 +229,25 @@ export async function discardUploads() {
   if (!v.player) redirect("/me");
   await db.update(t.uploads).set({ status: "discarded", image: null, updatedAt: new Date() })
     .where(and(eq(t.uploads.playerId, v.player.id), inArray(t.uploads.status, ["pending", "reading", "done", "failed"])));
+  refresh();
+}
+
+/** A moderator names an unknown card on the G-Comp board; the bot learns the picture and names its copies. */
+export async function nameGcompSlot(formData: FormData) {
+  const v = await requireMod();
+  const slot = int(formData.get("slot"));
+  const typed = str(formData.get("name")).replace(/^harvest\s+/i, "").trim().slice(0, 100);
+  if (!slot || !typed) return;
+  const [row] = await db.select().from(t.gcompSlots).where(eq(t.gcompSlots.slot, slot));
+  if (!row) return;
+  const flowerId = await findFlower(typed);
+  const [flower] = flowerId ? await db.select({ name: t.flowers.name }).from(t.flowers).where(eq(t.flowers.id, flowerId)) : [];
+  const name = flower?.name ?? typed;
+  const label = flowerId ? `Harvest ${name}` : name;
+  await db.update(t.gcompSlots).set({ label, flowerId: flowerId ?? null, updatedBy: v.player?.name ?? v.session.user?.name ?? null, updatedAt: new Date() })
+    .where(eq(t.gcompSlots.slot, slot));
+  if (row.image) {
+    await db.insert(t.gcompLabels).values({ slot, name, flowerId: flowerId ?? null, image: row.image, by: v.player?.name ?? v.session.user?.name ?? null });
+  }
   refresh();
 }

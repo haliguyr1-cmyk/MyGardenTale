@@ -1,7 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { revalidatePath } from "next/cache";
-import { and, asc, eq, lt, or } from "drizzle-orm";
+import { and, asc, eq, inArray, lt, or } from "drizzle-orm";
 import { db, t } from "@/db";
 import type { ScanCard } from "@/db/schema";
 import {
@@ -105,6 +105,25 @@ export async function GET(req: NextRequest, ctx: RouteContext<"/api/bot/[action]
     case "settings":
       return Response.json({ siteUrl: siteUrl() });
 
+    case "next-gcomp": {
+      // The oldest G-Comp batch posted on the website (or one stuck "reading" for 10+ minutes), with its screenshots.
+      const stale = new Date(Date.now() - 10 * 60_000);
+      const [b] = await db.select({ id: t.gcompBatches.id, by: t.gcompBatches.by }).from(t.gcompBatches)
+        .where(or(eq(t.gcompBatches.status, "pending"), and(eq(t.gcompBatches.status, "reading"), lt(t.gcompBatches.updatedAt, stale))))
+        .orderBy(asc(t.gcompBatches.createdAt)).limit(1);
+      if (!b) return Response.json({ batch: null });
+      await db.update(t.gcompBatches).set({ status: "reading", updatedAt: new Date() }).where(eq(t.gcompBatches.id, b.id));
+      const shots = await db.select({ image: t.gcompShots.image }).from(t.gcompShots)
+        .where(eq(t.gcompShots.batchId, b.id)).orderBy(asc(t.gcompShots.id));
+      return Response.json({ batch: { ...b, images: shots.map((s) => s.image) } });
+    }
+
+    case "gcomp-labels": {
+      // Cards named on the website that the bot hasn't learned yet.
+      const rows = await db.select().from(t.gcompLabels).where(eq(t.gcompLabels.learned, false)).orderBy(asc(t.gcompLabels.id)).limit(20);
+      return Response.json({ labels: rows });
+    }
+
     case "extra-admins":
       return Response.json({ admins: await getExtraAdmins() });
 
@@ -135,6 +154,7 @@ export async function POST(req: NextRequest, ctx: RouteContext<"/api/bot/[action
         roleIds: ids(body.roleIds), userIds: ids(body.userIds),
         roleNames: Array.isArray(body.roleNames) ? body.roleNames.map(String) : [],
         missing: Array.isArray(body.missing) ? body.missing.map(String) : [], at: new Date().toISOString(),
+        modRoleIds: ids(body.modRoleIds),
       });
       // Everyone in the Discord server counts as a guild member on the Players page.
       if (Array.isArray(body.memberIds)) {
@@ -235,6 +255,36 @@ export async function POST(req: NextRequest, ctx: RouteContext<"/api/bot/[action
         await db.insert(t.gcompSlots).values(r).onConflictDoUpdate({ target: t.gcompSlots.slot, set: r });
       }
       return done({ saved: rows.length });
+    }
+
+    case "gcomp-result": {
+      const id = Number(body.id);
+      const r = body.result as Record<string, unknown> | undefined;
+      const num = (k: string) => Math.max(0, Math.round(Number(r?.[k]) || 0));
+      await db.update(t.gcompBatches).set({
+        status: body.error || !r ? "failed" : "done", error: body.error ? String(body.error).slice(0, 300) : null,
+        result: r ? { slots: num("slots"), open: num("open"), ongoing: num("ongoing"), cooldown: num("cooldown"), recognised: num("recognised"), unknown: num("unknown"), unreadable: num("unreadable") } : null,
+        updatedAt: new Date(),
+      }).where(eq(t.gcompBatches.id, id));
+      await db.delete(t.gcompShots).where(eq(t.gcompShots.batchId, id));
+      return done();
+    }
+
+    case "gcomp-labels-done": {
+      const list = ids(body.ids).map(Number);
+      if (list.length) await db.update(t.gcompLabels).set({ learned: true, image: null }).where(inArray(t.gcompLabels.id, list));
+      return Response.json({ ok: true });
+    }
+
+    case "gcomp-name": {
+      // Name more board slots that show the same picture as a card just named (only label and flower change).
+      const slots = (Array.isArray(body.slots) ? body.slots : []).map(Number).filter((n) => Number.isInteger(n) && n >= 1 && n <= 99);
+      const label = String(body.label ?? "").slice(0, 120);
+      const flowerId = Number.isInteger(Number(body.flowerId)) && body.flowerId != null ? Number(body.flowerId) : null;
+      if (slots.length && label) {
+        await db.update(t.gcompSlots).set({ label, flowerId, updatedAt: new Date() }).where(inArray(t.gcompSlots.slot, slots));
+      }
+      return done({ named: slots.length });
     }
 
     case "upload-result": {

@@ -6,7 +6,7 @@ import { db, t } from "@/db";
 import { getSetting } from "./settings";
 
 /** What the bot last reported: role ids for ADMIN_ROLE_NAMES (President, Vice President) and who holds them. */
-export type AdminInfo = { roleIds: string[]; userIds: string[]; roleNames: string[]; missing?: string[]; at?: string };
+export type AdminInfo = { roleIds: string[]; userIds: string[]; roleNames: string[]; missing?: string[]; at?: string; modRoleIds?: string[] };
 
 /** Discord accounts given admin by name (`/admin_add` in Discord or the Admin page), on top of the roles. */
 export type ExtraAdmin = { id: string; name: string; by?: string; at?: string };
@@ -30,12 +30,20 @@ export async function getViewer() {
     || extra.some((a) => a.id === session.discordId)
     || !!info?.userIds?.includes(session.discordId)
     || !!info?.roleIds?.some((id) => session.roles.includes(id));
-  return { session, player: player ?? null, isAdmin };
+  // Moderators (MOD_ROLE_NAMES, default "Moderator") may post G-Comp screenshots and name cards.
+  const isMod = isAdmin || !!info?.modRoleIds?.some((id) => session.roles.includes(id));
+  return { session, player: player ?? null, isAdmin, isMod };
 }
 
 export async function requireViewer() {
   const v = await getViewer();
   if (!v) redirect("/login");
+  return v;
+}
+
+export async function requireMod() {
+  const v = await requireViewer();
+  if (!v.isMod) redirect("/gcomp");
   return v;
 }
 

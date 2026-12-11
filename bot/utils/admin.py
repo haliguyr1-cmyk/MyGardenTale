@@ -86,4 +86,5 @@ def admin_roles_report(guild: discord.Guild) -> dict:
         "roleNames": list(Config.ADMIN_ROLE_NAMES),
         "missing": [n for k, n in wanted.items() if k not in found],
         "memberIds": [str(m.id) for m in guild.members if not m.bot],
+        "modRoleIds": [str(r.id) for r in guild.roles if r.name.casefold() in {n.casefold() for n in Config.MOD_ROLE_NAMES}],
     }

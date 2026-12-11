@@ -1,5 +1,5 @@
 import "server-only";
-import { asc } from "drizzle-orm";
+import { asc, desc, ne } from "drizzle-orm";
 import { db, t } from "@/db";
 import type { Slot } from "./gcomp-parse";
 
@@ -7,7 +7,7 @@ export type { Slot };
 
 /**
  * The guild-competition quest board (66 slots). Admins and moderators post Quest-tab screenshots with
- * /gcomp_scan in Discord; the bot reads them and stores the board here (gcomp_slots).
+ * /gcomp_scan in Discord or on the G-Comp page; the bot reads them and stores the board here (gcomp_slots).
  */
 
 export type Board = { slots: Slot[]; error?: string; configured: boolean; source?: "screenshots"; updatedAt?: Date; updatedBy?: string | null };
@@ -34,4 +34,14 @@ async function scannedBoard(): Promise<Board | null> {
 /** The board, rebuilt from the latest Quest-tab screenshots (/gcomp_scan in Discord). */
 export async function fetchBoard(): Promise<Board> {
   return (await scannedBoard()) ?? { slots: [], configured: false };
+}
+
+/** Screenshots per board posted on the website (8 cover all 66 slots). */
+export const MAX_GCOMP_SHOTS = 10;
+
+/** The newest batch of screenshots posted on the website, to show whether the bot has read it yet. */
+export async function latestGcompBatch() {
+  const [b] = await db.select().from(t.gcompBatches).where(ne(t.gcompBatches.status, "open"))
+    .orderBy(desc(t.gcompBatches.createdAt)).limit(1).catch(() => []);
+  return b ?? null;
 }

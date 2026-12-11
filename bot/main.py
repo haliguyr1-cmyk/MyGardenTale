@@ -123,6 +123,7 @@ class GardenTalesBot(commands.Bot):
             "cogs.banner_contest",
             "cogs.gcomp_board",
             "cogs.gcomp_scan",
+            "cogs.web_gcomp",
             "cogs.reboot",
         ]
 

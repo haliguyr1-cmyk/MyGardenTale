@@ -165,6 +165,42 @@ export const uploads = pgTable("uploads", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [index("uploads_status_idx").on(t.status), index("uploads_player_idx").on(t.playerId)]);
 
+/**
+ * G-Comp Quest-tab screenshots posted on the website by admins and moderators. One batch is one board scan
+ * (up to 10 screenshots, read together like /gcomp_scan); the bot on the PC reads it and saves the board.
+ */
+export const gcompBatches = pgTable("gcomp_batches", {
+  id: serial("id").primaryKey(),
+  by: text("by"),
+  status: text("status").notNull().default("open"), // open (uploading) | pending | reading | done | failed
+  result: jsonb("result").$type<GcompScanResult>(),
+  error: text("error"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("gcomp_batches_status_idx").on(t.status)]);
+
+export const gcompShots = pgTable("gcomp_shots", {
+  id: serial("id").primaryKey(),
+  batchId: integer("batch_id").notNull().references(() => gcompBatches.id, { onDelete: "cascade" }),
+  image: text("image").notNull(), // base64 JPEG, deleted once the batch is read
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("gcomp_shots_batch_idx").on(t.batchId)]);
+
+/** What the bot found in a batch. */
+export type GcompScanResult = { slots: number; open: number; ongoing: number; cooldown: number; recognised: number; unknown: number; unreadable: number };
+
+/** Cards named on the website's G-Comp page, for the bot to learn (it also names other copies of the picture). */
+export const gcompLabels = pgTable("gcomp_labels", {
+  id: serial("id").primaryKey(),
+  slot: integer("slot").notNull(),
+  name: text("name").notNull(),
+  flowerId: integer("flower_id").references(() => flowers.id, { onDelete: "set null" }),
+  image: text("image"),
+  by: text("by"),
+  learned: boolean("learned").notNull().default(false),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 /** One card read from a gallery screenshot. */
 export type ScanCard = {
   state: "owned" | "not_cultivated";
