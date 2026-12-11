@@ -6,6 +6,7 @@ import { and, eq, inArray, isNull } from "drizzle-orm";
 import { db, t } from "@/db";
 import { signIn, signOut } from "@/auth";
 import { requireAdmin, requireViewer } from "@/lib/session";
+import { addExtraAdmin, removeExtraAdmin } from "@/lib/admins";
 import { getOrCreatePlayer, setOwner } from "@/lib/data";
 import { parseWorkbook } from "@/lib/excel";
 import { applyImport, type ImportMode } from "@/lib/import";
@@ -189,6 +190,20 @@ export async function unlinkPlayer(formData: FormData) {
   await requireAdmin();
   const id = int(formData.get("id"));
   if (id) await db.update(t.players).set({ discordId: null }).where(eq(t.players.id, id));
+  refresh();
+}
+
+export async function grantAdmin(formData: FormData) {
+  const v = await requireAdmin();
+  const id = String(formData.get("playerId") ?? "");
+  const [p] = await db.select().from(t.players).where(eq(t.players.id, int(id) ?? -1));
+  if (p?.discordId) await addExtraAdmin(p.discordId, `S${p.server}.${p.name}`, v.session.user?.name ?? "website");
+  refresh();
+}
+
+export async function revokeAdmin(formData: FormData) {
+  await requireAdmin();
+  await removeExtraAdmin(String(formData.get("id") ?? ""));
   refresh();
 }
 

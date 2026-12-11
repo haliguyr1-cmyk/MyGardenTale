@@ -1,10 +1,10 @@
 import Link from "next/link";
-import { desc } from "drizzle-orm";
+import { desc, isNotNull } from "drizzle-orm";
 import { db, t } from "@/db";
-import { requireAdmin, envAdminIds, type AdminInfo } from "@/lib/session";
+import { requireAdmin, envAdminIds, getExtraAdmins, type AdminInfo } from "@/lib/session";
 import { getSetting } from "@/lib/settings";
 import { flowersNotOnWiki, type WikiSyncResult } from "@/lib/wiki";
-import { clearMissingReports, mergeFlowerInto, runWikiSync, uploadImport } from "@/app/actions";
+import { clearMissingReports, grantAdmin, mergeFlowerInto, revokeAdmin, runWikiSync, uploadImport } from "@/app/actions";
 import { SubmitButton } from "@/components/SubmitButton";
 
 export const metadata = { title: "Admin" };
@@ -24,6 +24,11 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
     db.select().from(t.imports).orderBy(desc(t.imports.createdAt)).limit(5),
     db.select({ id: t.flowers.id, name: t.flowers.name }).from(t.flowers),
   ]);
+  const [extra, linked] = await Promise.all([
+    getExtraAdmins(),
+    db.select({ id: t.players.id, name: t.players.name, server: t.players.server, discordId: t.players.discordId }).from(t.players).where(isNotNull(t.players.discordId)),
+  ]);
+  const grantable = linked.filter((p) => !extra.some((a) => a.id === p.discordId)).sort((a, b) => a.name.localeCompare(b.name));
   const onWiki = wikiFlowers.filter((f) => !notOnWiki.some((n) => n.id === f.id)).sort((a, b) => a.name.localeCompare(b.name));
   const imported = typeof sp.imported === "string" ? recent.find((r) => String(r.id) === sp.imported) : null;
 
@@ -112,6 +117,27 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
             {info.missing?.length ? <span className="text-red-300"> Roles not found on the server: {info.missing.join(", ")}.</span> : null}</p>
         ) : <p className="text-red-300">The bot hasn&apos;t reported the roles yet. Start it once with BOT_API_KEY set.</p>}
         {envAdminIds().length > 0 && <p className="text-muted">Plus {envAdminIds().length} account(s) in ADMIN_DISCORD_IDS.</p>}
+        <h3 className="pt-2 font-semibold">Admins added by name ({extra.length})</h3>
+        <p className="text-muted">Admin on the bot and the website without the Discord role. Add someone with <code>/admin_add @member</code> in Discord, or pick a member who has linked their in-game name.</p>
+        {extra.length > 0 && (
+          <ul className="space-y-1">
+            {extra.map((a) => (
+              <li key={a.id} className="flex items-center gap-3">
+                <span><b>{a.name}</b>{a.by ? <span className="text-muted"> · added by {a.by}</span> : null}</span>
+                <form action={revokeAdmin}><input type="hidden" name="id" value={a.id} /><SubmitButton className="btn-ghost text-xs">Remove</SubmitButton></form>
+              </li>
+            ))}
+          </ul>
+        )}
+        {grantable.length > 0 && (
+          <form action={grantAdmin} className="flex flex-wrap items-center gap-2">
+            <select name="playerId" className="input max-w-xs" required defaultValue="">
+              <option value="" disabled>Choose a linked member…</option>
+              {grantable.map((p) => <option key={p.id} value={p.id}>S{p.server}.{p.name}</option>)}
+            </select>
+            <SubmitButton className="btn">Make admin</SubmitButton>
+          </form>
+        )}
       </section>
     </div>
   );

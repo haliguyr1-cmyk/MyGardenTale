@@ -123,6 +123,7 @@ class GardenTalesBot(commands.Bot):
             "cogs.banner_contest",
             "cogs.gcomp_board",
             "cogs.gcomp_scan",
+            "cogs.reboot",
         ]
 
         loaded, failed = 0, 0
@@ -195,6 +196,9 @@ class GardenTalesBot(commands.Bot):
         await ctx.send("⚠️ An unexpected error occurred.")
 
     async def close(self):
+        if getattr(self, "_closing", False):
+            return  # /bot-reboot closes first, then main()'s finally calls this again
+        self._closing = True
         logger.info("Shutting down Garden Tales bot...")
         if self.db:
             await self.db.disconnect()
