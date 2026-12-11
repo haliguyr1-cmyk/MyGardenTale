@@ -59,7 +59,7 @@ export default async function MePage({ searchParams }: PageProps<"/me">) {
                 In the game open <b>Gallery → Flowers</b> and screenshot each page (9 cards). Upload up to {MAX_ACTIVE_UPLOADS} at a time:
                 the guild bot reads them, skips greyed-out &quot;Not cultivated&quot; cards, and shows you what it found before anything is saved.
               </p>
-              <GalleryUpload room={MAX_ACTIVE_UPLOADS - up.total} />
+              <GalleryUpload room={MAX_ACTIVE_UPLOADS - up.total} max={MAX_ACTIVE_UPLOADS} />
               <RefreshWhileWaiting waiting={up.waiting} />
               {up.waiting > 0 && <p className="text-sm">⏳ {up.waiting} screenshot{up.waiting === 1 ? "" : "s"} waiting for the bot… (this page updates by itself; if the bot&apos;s PC is off they wait until it&apos;s back)</p>}
               {up.failed.length > 0 && <p className="text-sm text-red-300">{up.failed.length} screenshot(s) couldn&apos;t be read: {[...new Set(up.failed.map((f) => f.error ?? "unknown error"))].join("; ")}</p>}

@@ -15,7 +15,7 @@ async function shrink(file: File): Promise<Blob> {
 }
 
 /** Pick up to `room` gallery screenshots; they upload one at a time and wait for the bot to read them. */
-export function GalleryUpload({ room }: { room: number }) {
+export function GalleryUpload({ room, max }: { room: number; max: number }) {
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -27,7 +27,7 @@ export function GalleryUpload({ room }: { room: number }) {
     setError("");
     const list = [...files].filter((f) => f.type.startsWith("image/"));
     if (list.length > room) {
-      setError(`You can add ${room} more screenshot${room === 1 ? "" : "s"} right now (20 at a time). Pick fewer, or save the ones waiting first.`);
+      setError(`You can add ${room} more screenshot${room === 1 ? "" : "s"} right now (${max} at a time). Pick fewer, or save the ones waiting first.`);
       return;
     }
     setBusy(true);
