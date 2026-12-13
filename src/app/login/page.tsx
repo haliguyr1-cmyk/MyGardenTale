@@ -1,10 +1,14 @@
 import { loginWithDiscord } from "../actions";
+import { headers } from "next/headers";
 import { SITE_NAME } from "@/lib/site";
+
+// Browsers built into other apps (Discord, Facebook/Messenger, Instagram, Android web views…).
+const IN_APP = /Discord|FBAN|FBAV|FB_IAB|Instagram|Snapchat|Line\/|MicroMessenger|; wv\)|GSA\//;
 
 const messages: Record<string, string> = {
   NotInGuild: "You need to be in the guild's Discord server to log in. Everyone can still browse the flowers.",
   AccessDenied: "Login was cancelled or denied.",
-  Configuration: "The site's login settings have a problem (often the Discord Client Secret or AUTH_SECRET).",
+  Configuration: "Login didn't finish. This usually happens when the site is open inside another app (Discord, Messenger…) or the login jumped to a different browser. Open the site in Safari or Chrome and try again.",
   OAuthCallbackError: "Discord rejected the login. Check the Discord Client ID and Client Secret in Vercel.",
   Callback: "Discord rejected the login. Check the Discord Client ID and Client Secret in Vercel.",
 };
@@ -13,6 +17,9 @@ export const metadata = { title: "Log in" };
 
 export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   const { error } = await searchParams;
+  const h = await headers();
+  const inApp = IN_APP.test(h.get("user-agent") ?? "");
+  const host = h.get("host") ?? "the site";
   const msg = typeof error === "string" ? `${messages[error] ?? "Login failed, please try again."} (code: ${error})` : null;
   return (
     <div className="mx-auto max-w-sm space-y-4 pt-10 text-center">
@@ -20,6 +27,12 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
       <h1 className="h1">{SITE_NAME}</h1>
       <p className="text-muted">Log in with the Discord account you use in the guild server.</p>
       {msg && <p className="rounded-lg border border-red-500/40 bg-red-500/10 p-3 text-sm text-red-200">{msg}</p>}
+      {inApp && (
+        <p className="rounded-lg border border-accent/40 bg-accent/10 p-3 text-sm">
+          You&apos;re in another app&apos;s browser, where Discord login often fails. Open <b>{host}</b> in
+          Safari or Chrome (tap ⋯ or the share button → <i>Open in browser</i>).
+        </p>
+      )}
       <form action={loginWithDiscord}><button className="btn w-full">Log in with Discord</button></form>
     </div>
   );

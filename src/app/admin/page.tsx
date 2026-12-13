@@ -3,6 +3,7 @@ import { desc, isNotNull } from "drizzle-orm";
 import { db, t } from "@/db";
 import { requireAdmin, envAdminIds, getExtraAdmins, type AdminInfo } from "@/lib/session";
 import { getSetting } from "@/lib/settings";
+import type { AuthProblem } from "@/auth";
 import { flowersNotOnWiki, type WikiSyncResult } from "@/lib/wiki";
 import { clearMissingReports, grantAdmin, mergeFlowerInto, revokeAdmin, runWikiSync, uploadImport } from "@/app/actions";
 import { SubmitButton } from "@/components/SubmitButton";
@@ -28,6 +29,7 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
     getExtraAdmins(),
     db.select({ id: t.players.id, name: t.players.name, server: t.players.server, discordId: t.players.discordId }).from(t.players).where(isNotNull(t.players.discordId)),
   ]);
+  const problems = (await getSetting<AuthProblem[]>("authProblems")) ?? [];
   const grantable = linked.filter((p) => !extra.some((a) => a.id === p.discordId)).sort((a, b) => a.name.localeCompare(b.name));
   const onWiki = wikiFlowers.filter((f) => !notOnWiki.some((n) => n.id === f.id)).sort((a, b) => a.name.localeCompare(b.name));
   const imported = typeof sp.imported === "string" ? recent.find((r) => String(r.id) === sp.imported) : null;
@@ -139,7 +141,31 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
           </form>
         )}
       </section>
+
+      <section className="panel space-y-2 text-sm">
+        <h2 className="h2">Recent login problems</h2>
+        {problems.length === 0 ? <p className="text-muted">None recorded.</p> : (
+          <ul className="space-y-1">
+            {problems.map((p, i) => (
+              <li key={i}>
+                <span className="text-muted">{new Date(p.at).toLocaleString("en-CA", { timeZone: "America/Halifax" })}</span> · <b>{explainLogin(p.type)}</b>
+                {p.detail && <span className="text-muted"> ({p.detail})</span>}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </div>
   );
 }
 
+/** Plain words for Auth.js error types. */
+function explainLogin(type: string) {
+  switch (type) {
+    case "InvalidCheck": return "Login check lost: opened in another app's browser, or Discord sent them back to a different browser";
+    case "CallbackRouteError": case "OAuthCallbackError": return "Discord refused the login (or was unreachable)";
+    case "MissingSecret": case "MissingCSRF": return "Site setting missing (AUTH_SECRET)";
+    case "AccessDenied": return "Not allowed in (not in the guild server, or cancelled)";
+    default: return type;
+  }
+}
