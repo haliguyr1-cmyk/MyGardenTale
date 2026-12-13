@@ -24,7 +24,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   const host = h.get("host") ?? "the site";
   // The real reason for a failed login in the last few minutes (no secrets in it), so people can pass it on.
   const recent = error ? ((await getSetting<AuthProblem[]>("authProblems").catch(() => null)) ?? [])[0] : undefined;
-  const reason = recent && Date.now() - new Date(recent.at).getTime() < 5 * 60_000 ? recent : undefined;
+  const reason = recent && isRecent(recent.at) ? recent : undefined;
   const msg = typeof error === "string" ? `${messages[error] ?? "Login failed, please try again."} (code: ${error})` : null;
   return (
     <div className="mx-auto max-w-sm space-y-4 pt-10 text-center">
@@ -46,4 +46,9 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
       <form action={loginWithDiscord}><button className="btn w-full">Log in with Discord</button></form>
     </div>
   );
+}
+
+/** Within the last 5 minutes (only show the reason to the person whose login just failed). */
+function isRecent(at: string) {
+  return Date.now() - new Date(at).getTime() < 5 * 60_000;
 }
