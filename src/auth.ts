@@ -52,7 +52,14 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       void recordProblem(error);
     },
   },
-  providers: [Discord({ authorization: { params: { scope: "identify guilds.members.read" } } })],
+  providers: [Discord({
+    authorization: { params: { scope: "identify guilds.members.read" } },
+    // On iPhones, Discord's app often finishes the login and sends people back to a different browser
+    // (Safari instead of the in-app one). The usual one-time PKCE/state check lives in a cookie of the
+    // first browser, so it went missing and the login failed with "Configuration". Without it the login
+    // finishes in whichever browser Discord opens. Codes are still useless without our client secret.
+    checks: ["none"],
+  })],
   session: { strategy: "jwt" },
   trustHost: true,
   pages: { signIn: "/login", error: "/login" },
