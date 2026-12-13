@@ -29,7 +29,29 @@ async function fetchGuildRoles(accessToken: string): Promise<string[] | null> {
   return found ? roles : null;
 }
 
+/** A failed login, kept so admins can see why (the login page only ever gets a vague code). */
+export type AuthProblem = { type: string; detail: string; at: string };
+
+async function recordProblem(error: Error) {
+  try {
+    const { getSetting, setSetting } = await import("@/lib/settings");
+    const e = error as Error & { type?: string; cause?: { err?: Error } | Error };
+    const cause = (e.cause && "err" in e.cause ? e.cause.err : e.cause) as Error | undefined;
+    const detail = (cause?.message || e.message || "").replace(/\s+/g, " ").slice(0, 200);
+    const list = (await getSetting<AuthProblem[]>("authProblems")) ?? [];
+    await setSetting("authProblems", [{ type: e.type ?? e.name, detail, at: new Date().toISOString() }, ...list].slice(0, 15));
+  } catch {
+    // never let logging break login
+  }
+}
+
 export const { handlers, auth, signIn, signOut } = NextAuth({
+  logger: {
+    error(error) {
+      console.error("[auth]", error);
+      void recordProblem(error);
+    },
+  },
   providers: [Discord({ authorization: { params: { scope: "identify guilds.members.read" } } })],
   session: { strategy: "jwt" },
   trustHost: true,
