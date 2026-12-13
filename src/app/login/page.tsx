@@ -1,6 +1,8 @@
 import { loginWithDiscord } from "../actions";
 import { headers } from "next/headers";
 import { SITE_NAME } from "@/lib/site";
+import { getSetting } from "@/lib/settings";
+import type { AuthProblem } from "@/auth";
 
 // Browsers built into other apps (Discord, Facebook/Messenger, Instagram, Android web views…).
 const IN_APP = /Discord|FBAN|FBAV|FB_IAB|Instagram|Snapchat|Line\/|MicroMessenger|; wv\)|GSA\//;
@@ -20,13 +22,21 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   const h = await headers();
   const inApp = IN_APP.test(h.get("user-agent") ?? "");
   const host = h.get("host") ?? "the site";
+  // The real reason for a failed login in the last few minutes (no secrets in it), so people can pass it on.
+  const recent = error ? ((await getSetting<AuthProblem[]>("authProblems").catch(() => null)) ?? [])[0] : undefined;
+  const reason = recent && Date.now() - new Date(recent.at).getTime() < 5 * 60_000 ? recent : undefined;
   const msg = typeof error === "string" ? `${messages[error] ?? "Login failed, please try again."} (code: ${error})` : null;
   return (
     <div className="mx-auto max-w-sm space-y-4 pt-10 text-center">
       <img src="/icon.svg" alt="" className="mx-auto h-24 w-24" />
       <h1 className="h1">{SITE_NAME}</h1>
       <p className="text-muted">Log in with the Discord account you use in the guild server.</p>
-      {msg && <p className="rounded-lg border border-red-500/40 bg-red-500/10 p-3 text-sm text-red-200">{msg}</p>}
+      {msg && (
+        <div className="rounded-lg border border-red-500/40 bg-red-500/10 p-3 text-sm text-red-200">
+          <p>{msg}</p>
+          {reason && <p className="mt-2 break-words font-mono text-xs opacity-80">Details for an admin: {reason.type}{reason.detail ? `: ${reason.detail}` : ""}</p>}
+        </div>
+      )}
       {inApp && (
         <p className="rounded-lg border border-accent/40 bg-accent/10 p-3 text-sm">
           You&apos;re in another app&apos;s browser, where Discord login often fails. Open <b>{host}</b> in
