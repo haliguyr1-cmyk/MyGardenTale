@@ -4,6 +4,7 @@ import { db, t } from "@/db";
 import { requireAdmin, envAdminIds, getExtraAdmins, type AdminInfo } from "@/lib/session";
 import { getSetting } from "@/lib/settings";
 import type { AuthProblem } from "@/auth";
+import type { PageProblem } from "@/lib/problems";
 import { flowersNotOnWiki, type WikiSyncResult } from "@/lib/wiki";
 import { clearMissingReports, grantAdmin, mergeFlowerInto, revokeAdmin, runWikiSync, uploadImport } from "@/app/actions";
 import { SubmitButton } from "@/components/SubmitButton";
@@ -30,6 +31,7 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
     db.select({ id: t.players.id, name: t.players.name, server: t.players.server, discordId: t.players.discordId }).from(t.players).where(isNotNull(t.players.discordId)),
   ]);
   const problems = (await getSetting<AuthProblem[]>("authProblems")) ?? [];
+  const crashes = (await getSetting<PageProblem[]>("pageProblems")) ?? [];
   const grantable = linked.filter((p) => !extra.some((a) => a.id === p.discordId)).sort((a, b) => a.name.localeCompare(b.name));
   const onWiki = wikiFlowers.filter((f) => !notOnWiki.some((n) => n.id === f.id)).sort((a, b) => a.name.localeCompare(b.name));
   const imported = typeof sp.imported === "string" ? recent.find((r) => String(r.id) === sp.imported) : null;
@@ -150,6 +152,22 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
               <li key={i}>
                 <span className="text-muted">{new Date(p.at).toLocaleString("en-CA", { timeZone: "America/Halifax" })}</span> · <b>{explainLogin(p.type)}</b>
                 {p.detail && <span className="text-muted"> ({p.detail})</span>}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section className="panel space-y-2 text-sm">
+        <h2 className="h2">Recent page errors</h2>
+        <p className="text-muted">Pages that crashed (&quot;Something went wrong loading this page&quot;), on the site&apos;s server or in someone&apos;s browser.</p>
+        {crashes.length === 0 ? <p className="text-muted">None recorded.</p> : (
+          <ul className="space-y-2">
+            {crashes.map((p, i) => (
+              <li key={i}>
+                <span className="text-muted">{new Date(p.at).toLocaleString("en-CA", { timeZone: "America/Halifax" })} · {p.where === "server" ? "server" : "browser"} · {p.path}</span>
+                <div className="break-words font-mono text-xs">{p.message}{p.digest ? ` (code ${p.digest})` : ""}</div>
+                {p.browser && <div className="break-words text-xs text-muted">{p.browser}</div>}
               </li>
             ))}
           </ul>
