@@ -1,6 +1,6 @@
 """
 Who counts as a bot/website admin: members with one of ADMIN_ROLE_NAMES (default "President" and
-"Vice President"), the server owner, anyone listed in ADMIN_DISCORD_IDS, and accounts added with
+"Vice President"), the server owner, anyone with Discord's Administrator permission, anyone listed in ADMIN_DISCORD_IDS, and accounts added with
 /admin_add (kept on the website, refreshed by the site cog). One place for every cog.
 """
 import discord
@@ -19,13 +19,13 @@ def is_admin(user: discord.abc.User) -> bool:
         return True
     if not isinstance(user, discord.Member):
         return False
-    if user.guild.owner_id == user.id:
+    if user.guild.owner_id == user.id or user.guild_permissions.administrator:
         return True
     wanted = {n.casefold() for n in Config.ADMIN_ROLE_NAMES}
     return any(r.name.casefold() in wanted for r in user.roles)
 
 
-ADMIN_DENIED = "❌ Only the " + " / ".join(Config.ADMIN_ROLE_NAMES) + " can do that."
+ADMIN_DENIED = "❌ Only the " + " / ".join(Config.ADMIN_ROLE_NAMES) + " (or a server Administrator) can do that."
 
 
 def is_moderator(user: discord.abc.User) -> bool:
@@ -80,6 +80,8 @@ def admin_roles_report(guild: discord.Guild) -> dict:
     users = {str(m.id) for r in roles for m in r.members}
     if guild.owner_id:
         users.add(str(guild.owner_id))
+    # Server Administrators count as admins on the website too.
+    users.update(str(m.id) for m in guild.members if not m.bot and m.guild_permissions.administrator)
     return {
         "roleIds": [str(r.id) for r in roles],
         "userIds": sorted(users),
