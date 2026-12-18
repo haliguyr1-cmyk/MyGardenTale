@@ -36,6 +36,13 @@
       "when": 1796963437431,
       "tag": "0004_gcomp_web",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797617660688,
+      "tag": "0005_christmas_trees",
+      "breakpoints": true
     }
   ]
 }

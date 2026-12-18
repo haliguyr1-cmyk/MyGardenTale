@@ -273,7 +273,7 @@ class Site(commands.Cog):
             e.add_field(name="President / Vice President", value=(
                 "`/flower_import` Excel → preview → Merge/Replace · `/flower_export` Excel download · `/flower_wiki_sync`\n"
                 "`/gcomp_scan` G-Comp board from screenshots (moderators too) · `/gcomp channel|post|layout|status` · `/gcomp_learn_wiki`\n"
-                "`/removecode` · `/setcodechannel` · `!setplantchannel` · `!bannercontest`\n"
+                "`/christmas_channel` where website Christmas trees get posted · `/removecode` · `/setcodechannel` · `!setplantchannel` · `!bannercontest`\n"
                 "`/admin_add` / `/admin_remove` give or take admin · `/admins` who has it\n"
                 "`/bot-reboot` restart the bot and install the latest update from GitHub\n"
                 f"Website admin page: {site_link('/admin')}"

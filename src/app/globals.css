@@ -60,31 +60,20 @@ body {
   .link { @apply text-accent underline-offset-2 hover:underline; }
 }
 
-/* Christmas page: falling snow, twinkling ornaments. */
-.snow .flake {
-  position: absolute;
-  top: -12px;
-  border-radius: 9999px;
-  background: #fff;
-  filter: blur(0.5px);
-  animation-name: snowfall;
-  animation-timing-function: linear;
-  animation-iteration-count: infinite;
+/* Christmas page */
+@layer components {
+  .xmas-card { @apply rounded-2xl border border-stone-200 bg-stone-50 p-4 text-stone-800; }
+  .xmas-label { @apply mb-1 block text-sm font-semibold text-stone-600; }
+  .xmas-field { @apply w-full rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-stone-900 outline-none focus:border-amber-500; }
+  .xmas-btn { @apply inline-flex items-center justify-center gap-1 rounded-lg border border-stone-300 bg-stone-100 px-3 py-2 text-sm font-medium text-stone-800 hover:bg-stone-200 disabled:opacity-40; }
 }
-@keyframes snowfall {
-  to { transform: translate3d(var(--drift, 0), 105vh, 0); }
-}
-.ornament { animation: twinkle 2.4s ease-in-out infinite; }
-@keyframes twinkle {
-  0%, 100% { filter: brightness(1); box-shadow: 0 0 0 rgba(255, 230, 150, 0); }
-  50% { filter: brightness(1.25); box-shadow: 0 0 10px rgba(255, 230, 150, 0.45); }
-}
-.star { animation: glow 3s ease-in-out infinite; }
-@keyframes glow {
-  0%, 100% { filter: drop-shadow(0 0 6px rgba(255, 215, 0, 0.5)); }
-  50% { filter: drop-shadow(0 0 14px rgba(255, 215, 0, 0.9)); }
+.advent-ready { animation: wiggle 2.8s ease-in-out infinite; }
+@keyframes wiggle {
+  0%, 88%, 100% { transform: rotate(0); }
+  91% { transform: rotate(-4deg); }
+  94% { transform: rotate(4deg); }
+  97% { transform: rotate(-2deg); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .snow { display: none; }
-  .ornament, .star { animation: none; }
+  .advent-ready { animation: none; }
 }

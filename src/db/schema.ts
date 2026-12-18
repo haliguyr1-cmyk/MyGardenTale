@@ -232,6 +232,26 @@ export const imports = pgTable("imports", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+/**
+ * A member's decorated Christmas tree, sent from the Christmas page for the bot to post in the tree channel.
+ * One per member per year: sending again replaces the picture and the bot edits its earlier post.
+ */
+export const christmasTrees = pgTable("christmas_trees", {
+  id: serial("id").primaryKey(),
+  year: integer("year").notNull(),
+  discordId: text("discord_id").notNull(),
+  name: text("name").notNull(),
+  decorators: text("decorators").array().notNull().default(sql`'{}'::text[]`),
+  note: text("note"),
+  image: text("image"), // base64 JPEG, cleared once posted
+  status: text("status").notNull().default("pending"), // pending | posting | posted | failed
+  messageId: text("message_id"), // the bot's Discord message, edited when the tree is sent again
+  channelId: text("channel_id"),
+  error: text("error"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [uniqueIndex("christmas_trees_year_member_idx").on(t.year, t.discordId), index("christmas_trees_status_idx").on(t.status)]);
+
 /** Key/value settings: admin role ids the bot reports, G-Comp webhook, last sync results. */
 export const settings = pgTable("settings", {
   key: text("key").primaryKey(),

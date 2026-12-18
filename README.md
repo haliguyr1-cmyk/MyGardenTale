@@ -99,6 +99,7 @@ No Google Sheet or Android app is needed any more.
 | Guild | `/codes`, `/code` (screenshot → Gemini reads it), `/site` |
 | Admins | `/admin_add @member` gives someone admin on the bot and website without the Discord role (also on the Admin page), `/admin_remove`, `/admins`, `/bot-reboot` (restarts the bot; `start-bot.bat` installs the latest version from GitHub as it starts) |
 | Moderators | `/gcomp_scan` (Quest-tab screenshots → G-Comp board on the website and in Discord) |
+| Christmas | Website **Xmas** tab (Dec 1 – Jan 6): an advent calendar that unlocks a new ornament each day, a tree to decorate, and **Post my tree**, which the bot puts in the tree channel with a 🎄 reaction for voting (posting again edits the same message). President/VP pick the channel once with `/christmas_channel #christmas-tree`. |
 | Fun | `/oracle`, `/getinthevan`, `/fairygodmother`, the plant game, `!bannersubmit` (DM, banner contest) |
 | President / VP | `/gcomp_scan`, `/gcomp channel/post/layout/status`, `/flower_import`, `/flower_export`, `/flower_wiki_sync`, `/gcomp_learn_wiki`, `/removecode`, `/setcodechannel`, `/setplantchannel`, `!bannercontest …` |
 
