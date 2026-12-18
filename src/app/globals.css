@@ -59,3 +59,32 @@ body {
   .h2 { @apply font-display text-lg text-parchment; }
   .link { @apply text-accent underline-offset-2 hover:underline; }
 }
+
+/* Christmas page: falling snow, twinkling ornaments. */
+.snow .flake {
+  position: absolute;
+  top: -12px;
+  border-radius: 9999px;
+  background: #fff;
+  filter: blur(0.5px);
+  animation-name: snowfall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+@keyframes snowfall {
+  to { transform: translate3d(var(--drift, 0), 105vh, 0); }
+}
+.ornament { animation: twinkle 2.4s ease-in-out infinite; }
+@keyframes twinkle {
+  0%, 100% { filter: brightness(1); box-shadow: 0 0 0 rgba(255, 230, 150, 0); }
+  50% { filter: brightness(1.25); box-shadow: 0 0 10px rgba(255, 230, 150, 0.45); }
+}
+.star { animation: glow 3s ease-in-out infinite; }
+@keyframes glow {
+  0%, 100% { filter: drop-shadow(0 0 6px rgba(255, 215, 0, 0.5)); }
+  50% { filter: drop-shadow(0 0 14px rgba(255, 215, 0, 0.9)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .snow { display: none; }
+  .ornament, .star { animation: none; }
+}

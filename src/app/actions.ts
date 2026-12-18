@@ -12,6 +12,7 @@ import { parseWorkbook } from "@/lib/excel";
 import { applyImport, type ImportMode } from "@/lib/import";
 import { applyGuild } from "@/lib/guild-import";
 import { syncFromWiki } from "@/lib/wiki";
+import { christmasYear, deleteWish, saveWish, WISH_MAX } from "@/lib/christmas";
 
 const str = (v: FormDataEntryValue | null) => String(v ?? "").trim();
 const int = (v: FormDataEntryValue | null) => {
@@ -250,4 +251,28 @@ export async function nameGcompSlot(formData: FormData) {
     await db.insert(t.gcompLabels).values({ slot, name, flowerId: flowerId ?? null, image: row.image, by: v.player?.name ?? v.session.user?.name ?? null });
   }
   refresh();
+}
+
+// ---------------- christmas ----------------
+
+/** Hang (or replace) your card on the Christmas card wall. */
+export async function postWish(formData: FormData) {
+  const v = await requireViewer();
+  const text = str(formData.get("text")).slice(0, WISH_MAX);
+  if (!text) return;
+  const name = v.player ? v.player.name : v.session.user?.name ?? "A Queen";
+  await saveWish(christmasYear(), {
+    discordId: v.session.discordId, name, avatarUrl: v.player?.avatarUrl ?? v.session.user?.image ?? null,
+    text, at: new Date().toISOString(),
+  });
+  revalidatePath("/christmas");
+}
+
+/** Take a card down: your own, or anyone's if you're an admin. */
+export async function removeWish(formData: FormData) {
+  const v = await requireViewer();
+  const discordId = str(formData.get("discordId"));
+  if (discordId !== v.session.discordId && !v.isAdmin) return;
+  await deleteWish(christmasYear(), discordId);
+  revalidatePath("/christmas");
 }
