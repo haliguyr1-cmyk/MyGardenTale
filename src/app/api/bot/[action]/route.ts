@@ -1,7 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { revalidatePath } from "next/cache";
-import { and, asc, eq, inArray, lt, or } from "drizzle-orm";
+import { and, asc, eq, inArray, lt, or, sql } from "drizzle-orm";
 import { db, t } from "@/db";
 import type { ScanCard } from "@/db/schema";
 import {
@@ -11,7 +11,8 @@ import { exportWorkbook } from "@/lib/export";
 import { parseWorkbook } from "@/lib/excel";
 import { applyImport, planImport } from "@/lib/import";
 import { applyGuild, planGuild } from "@/lib/guild-import";
-import { setSetting } from "@/lib/settings";
+import { getSetting, setSetting } from "@/lib/settings";
+import { christmasYear, type ChristmasChannel } from "@/lib/christmas";
 import { getExtraAdmins } from "@/lib/session";
 import { addExtraAdmin, removeExtraAdmin } from "@/lib/admins";
 import { syncFromWiki } from "@/lib/wiki";
@@ -127,6 +128,19 @@ export async function GET(req: NextRequest, ctx: RouteContext<"/api/bot/[action]
     case "extra-admins":
       return Response.json({ admins: await getExtraAdmins() });
 
+    case "next-christmas-tree": {
+      // The oldest tree waiting to be posted in the tree channel (or one stuck "posting" for 10+ minutes).
+      const channel = await getSetting<ChristmasChannel>("christmasChannel");
+      if (!channel?.id) return Response.json({ tree: null, channelId: null });
+      const stale = new Date(Date.now() - 10 * 60_000);
+      const [row] = await db.select({ id: t.christmasTrees.id }).from(t.christmasTrees)
+        .where(or(eq(t.christmasTrees.status, "pending"), and(eq(t.christmasTrees.status, "posting"), lt(t.christmasTrees.updatedAt, stale))))
+        .orderBy(asc(t.christmasTrees.updatedAt)).limit(1);
+      if (!row) return Response.json({ tree: null, channelId: channel.id });
+      const [tree] = await db.update(t.christmasTrees).set({ status: "posting", updatedAt: new Date() }).where(eq(t.christmasTrees.id, row.id)).returning();
+      return Response.json({ tree, channelId: channel.id, pageUrl: `${siteUrl()}/christmas` });
+    }
+
     case "export": {
       const buf = await exportWorkbook();
       return new Response(new Uint8Array(buf), { headers: { "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" } });
@@ -176,6 +190,31 @@ export async function POST(req: NextRequest, ctx: RouteContext<"/api/bot/[action
         ? await removeExtraAdmin(target)
         : await addExtraAdmin(target, String(body.name ?? ""), String(body.by ?? ""));
       return Response.json({ ok: true, admins });
+    }
+
+    case "christmas-channel": {
+      // /christmas_channel in Discord: where the bot posts members' trees.
+      if (!isAdmin) return err("admins only", 403);
+      const id = String(body.channelId ?? "");
+      if (!/^\d+$/.test(id)) return err("That isn't a channel.");
+      await setSetting("christmasChannel", { id, name: String(body.channelName ?? "").slice(0, 100), at: new Date().toISOString() } satisfies ChristmasChannel);
+      // Posts in the old channel can't be edited from the new one: post every tree again there.
+      await db.update(t.christmasTrees).set({ messageId: null }).where(and(eq(t.christmasTrees.year, christmasYear()), sql`${t.christmasTrees.channelId} is distinct from ${id}`));
+      return Response.json({ ok: true });
+    }
+
+    case "christmas-tree-posted": {
+      const id = Number(body.id);
+      if (!Number.isFinite(id)) return err("missing id");
+      if (body.error) {
+        await db.update(t.christmasTrees).set({ status: "failed", error: String(body.error).slice(0, 300), updatedAt: new Date() }).where(eq(t.christmasTrees.id, id));
+      } else {
+        await db.update(t.christmasTrees).set({
+          status: "posted", image: null, error: null, messageId: String(body.messageId ?? "") || null, channelId: String(body.channelId ?? "") || null, updatedAt: new Date(),
+        }).where(eq(t.christmasTrees.id, id));
+      }
+      revalidatePath("/christmas");
+      return Response.json({ ok: true });
     }
 
     case "wiki-sync": {

@@ -124,6 +124,7 @@ class GardenTalesBot(commands.Bot):
             "cogs.gcomp_board",
             "cogs.gcomp_scan",
             "cogs.web_gcomp",
+            "cogs.web_christmas",
             "cogs.reboot",
         ]
 

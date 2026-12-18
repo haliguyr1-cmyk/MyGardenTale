@@ -59,3 +59,21 @@ body {
   .h2 { @apply font-display text-lg text-parchment; }
   .link { @apply text-accent underline-offset-2 hover:underline; }
 }
+
+/* Christmas page */
+@layer components {
+  .xmas-card { @apply rounded-2xl border border-stone-200 bg-stone-50 p-4 text-stone-800; }
+  .xmas-label { @apply mb-1 block text-sm font-semibold text-stone-600; }
+  .xmas-field { @apply w-full rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-stone-900 outline-none focus:border-amber-500; }
+  .xmas-btn { @apply inline-flex items-center justify-center gap-1 rounded-lg border border-stone-300 bg-stone-100 px-3 py-2 text-sm font-medium text-stone-800 hover:bg-stone-200 disabled:opacity-40; }
+}
+.advent-ready { animation: wiggle 2.8s ease-in-out infinite; }
+@keyframes wiggle {
+  0%, 88%, 100% { transform: rotate(0); }
+  91% { transform: rotate(-4deg); }
+  94% { transform: rotate(4deg); }
+  97% { transform: rotate(-2deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .advent-ready { animation: none; }
+}

@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import Link from "next/link";
 import { getViewer } from "@/lib/session";
 import { SITE_NAME } from "@/lib/site";
+import { isChristmasSeason } from "@/lib/christmas";
 import { loginWithDiscord, logout } from "./actions";
 import { RegisterSW } from "./register-sw";
 import "./globals.css";
@@ -26,7 +27,10 @@ const memberNav = [
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
   const viewer = await getViewer();
-  const nav = viewer ? memberNav : publicNav;
+  // The Christmas tab joins the menu from December 1 to January 6 (the page itself is at /christmas all year).
+  const nav = viewer
+    ? (isChristmasSeason() ? [...memberNav.slice(0, 1), { href: "/christmas", label: "Xmas", icon: "🎄" }, ...memberNav.slice(1)] : memberNav)
+    : publicNav;
   return (
     <html lang="en" className="h-full antialiased">
       <body className="flex min-h-full flex-col">
@@ -60,7 +64,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
           Fan site, not affiliated with the game.
         </footer>
         {nav.length > 1 && (
-          <nav className="fixed inset-x-0 bottom-0 z-10 grid grid-cols-6 border-t border-line bg-background/95 pb-[env(safe-area-inset-bottom)] md:hidden">
+          <nav className={`fixed inset-x-0 bottom-0 z-10 grid ${nav.length > 6 ? "grid-cols-7" : "grid-cols-6"} border-t border-line bg-background/95 pb-[env(safe-area-inset-bottom)] md:hidden`}>
             {nav.map((n) => (
               <Link key={n.href} href={n.href} className="flex flex-col items-center py-2 text-[11px] text-parchment/85">
                 <span className="text-lg leading-none">{n.icon}</span>{n.label}
